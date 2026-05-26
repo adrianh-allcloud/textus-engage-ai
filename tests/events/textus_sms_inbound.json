@@ -1,0 +1,83 @@
+{
+  "source": "textus.webhook",
+  "detail-type": "textus.sms.inbound",
+  "detail": {
+    "@type": "WebhookDelivery",
+    "@context": "/contexts/WebhookDelivery.jsonld",
+    "id": "/integrations/h13Jc5/deliveries/xyz",
+    "timestamp": "2026-04-15T14:30:00.156Z",
+    "action": "message.received",
+    "webHook": "/integrations/h13Jc5",
+    "conversation": {
+      "@type": "Conversation",
+      "id": "/conversations/JYnJBY",
+      "@context": "/contexts/Conversation.jsonld",
+      "slug": "JYnJBY",
+      "currentState": "open",
+      "account": "/accounts/textus_account",
+      "phoneNumber": "+13035551234",
+      "formattedPhoneNumber": "(303) 555-1234",
+      "accountPhoneNumber": "+18005559876",
+      "formattedAccountPhoneNumber": "(800) 555-9876",
+      "assignedContact": {
+        "id": "/contacts/Vled2N",
+        "@type": "Contact",
+        "@context": "/contexts/Contact.jsonld",
+        "name": "Jane Doe",
+        "firstName": "Jane",
+        "lastName": "Doe",
+        "phones": {
+          "id": "/contacts/Vled2N/phones",
+          "@type": "hydra:Collection",
+          "@context": "/contexts/hydra:Collection.jsonld",
+          "totalItems": 1,
+          "members": [
+            {
+              "@type": "ContactPhone",
+              "id": "/contact_phones/mxvbRw",
+              "@context": "/contexts/ContactPhone.jsonld",
+              "phoneNumber": "+13035551234",
+              "formattedPhoneNumber": "(303) 555-1234",
+              "extension": null,
+              "type": "Mobile",
+              "deliverabilityStatus": "unknown",
+              "contact": "/contacts/Vled2N"
+            }
+          ]
+        },
+        "data": {},
+        "createdAt": "2026-01-06T21:49:58.312Z"
+      },
+      "assignments": {
+        "@type": "hydra:Collection",
+        "@context": "/contexts/hydra:Collection.jsonld",
+        "id": "/conversations/JYnJBY/assignments",
+        "members": [],
+        "totalItems": 0
+      },
+      "unsubscribed": false,
+      "blocked": false
+    },
+    "message": {
+      "@type": "Message",
+      "id": "/messages/6Nvq9L",
+      "@context": "/contexts/Message.jsonld",
+      "direction": "in",
+      "body": "Hi, I saw your demo page and I'm interested in learning more about TextUs for our sales team.",
+      "formattedBody": "<div>Hi, I saw your demo page and I'm interested in learning more about TextUs for our sales team.</div>",
+      "displayTimestamp": "2026-04-15T14:30:00.156Z",
+      "timelinePosition": "2026-04-15T14:30:00.156Z",
+      "status": "received",
+      "conversation": "/conversations/JYnJBY",
+      "sender": null,
+      "attachments": {
+        "@context": "/contexts/hydra:Collection.jsonld",
+        "@type": "hydra:Collection",
+        "id": "/messages/6Nvq9L/attachments",
+        "members": [],
+        "totalItems": 0
+      },
+      "friendlyStateDescription": "Inbound Message Received"
+    }
+  }
+}

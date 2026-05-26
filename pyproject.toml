@@ -1,0 +1,75 @@
+[project]
+name = "textus-lead-qualification"
+version = "0.1.0"
+description = "Lead qualification lambdas for TextUs"
+requires-python = ">=3.12,<3.13"
+
+dependencies = [
+    "markdownify>=1.2.2",
+    "pynamodb>=6.0",
+    "trafilatura>=2.0.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.0",
+    "moto>=5.1",
+    "aws-xray-sdk>=2.14",
+    "boto3>=1.35",
+    "ipykernel>=6.29",
+]
+
+# Shared by every Lambda function — pulled in via include-group from each
+# function's own group. Not in [project.dependencies] because the agent
+# runtime container does not need it.
+lambda-common = [
+    "aws-lambda-powertools[all]>=3.29.0",
+]
+
+ingest_mql = [{ include-group = "lambda-common" }]
+ingest_sms = [{ include-group = "lambda-common" }]
+
+enrich_lead = [
+    { include-group = "lambda-common" },
+    "urllib3>=2.0.0",
+]
+
+dispatch_messages = [
+    { include-group = "lambda-common" },
+    "urllib3>=2.0.0",
+]
+agent_worker = [{ include-group = "lambda-common" }]
+scheduler_poller = [{ include-group = "lambda-common" }]
+
+api-runtime = [
+    "fastapi>=0.115",
+    "mangum>=0.17",
+    "pydantic>=2.0",
+    "pydantic-settings>=2.0",
+    "urllib3>=2.0.0",
+]
+
+api = [
+    { include-group = "lambda-common" },
+    { include-group = "api-runtime" },
+]
+
+# AgentCore runtime container — installed via `uv sync --only-group agent`
+# during the Docker build. boto3 is pulled in explicitly here (not just
+# inherited from the dev group) because the agent container must not
+# depend on dev-only deps.
+agent = [
+    "strands-agents",
+    "strands-agents-tools",
+    "boto3>=1.35",
+    "bedrock-agentcore",
+    "aws-opentelemetry-distro>=0.10.1",
+    "httpx>=0.27",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]

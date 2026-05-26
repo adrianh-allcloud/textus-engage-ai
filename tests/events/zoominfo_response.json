@@ -1,0 +1,31 @@
+{
+  "status": "success",
+  "data": {
+    "company": {
+      "name": "Acme Corp",
+      "domain": "acmecorp.com",
+      "industry": "Technology",
+      "sub_industry": "Software",
+      "employee_count": 250,
+      "revenue_range": "$10M-$50M",
+      "founded_year": 2015,
+      "headquarters": {
+        "city": "Denver",
+        "state": "CO",
+        "country": "US"
+      },
+      "tech_stack": ["Salesforce", "HubSpot", "Slack", "Zendesk"],
+      "description": "Acme Corp provides enterprise communication solutions."
+    },
+    "contact": {
+      "first_name": "Jane",
+      "last_name": "Doe",
+      "title": "VP of Sales",
+      "seniority": "VP",
+      "department": "Sales",
+      "email": "jane.doe@acmecorp.com",
+      "phone": "+13035551234",
+      "linkedin_url": "https://linkedin.com/in/janedoe"
+    }
+  }
+}

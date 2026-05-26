@@ -1,0 +1,62 @@
+# CDK
+cdk.out/
+cdk.context.json
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+.eggs/
+
+# Virtual environment
+.venv/
+venv/
+ENV/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Environment / secrets
+.env
+*.pem
+
+# Test / coverage
+.pytest_cache/
+htmlcov/
+.coverage
+
+# Delivery documentation (staged separately when ready for customer)
+docs/superpowers
+docs/internal
+demo
+
+# Terraform state
+*.tfstate
+*.tfstate.*
+*.tfstate.backup
+
+# Provider cache and modules
+.terraform/
+.terraform.lock.hcl
+
+# Variable files (may contain secrets) — checked-in per-env config under envs/ is exempt
+*.tfvars
+!*.tfvars.example
+!envs/*.tfvars
+
+# Crash logs
+crash.log
+crash.*.log
+
+# Plan output
+*.tfplan
