@@ -4,7 +4,7 @@ Reads docs/textus/raw/*.md, strips images and the trailing "Related Articles"
 link block, and writes the cleaned copies to docs/textus/rag/*.md.
 
 Usage (from project root):
-    uv run python scripts/strip_images_and_related.py
+    uv run python tools/knowledge_base/strip_images_and_related.py
 
 Pairs with scrape_textus_docs.py, which produces raw/.
 """

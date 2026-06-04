@@ -4,7 +4,7 @@ Fetches every article listed in the sitemap, extracts the Intercom article
 body, and converts it to markdown under docs/textus/raw/.
 
 Usage (from project root):
-    uv run python scripts/scrape_textus_docs.py
+    uv run python tools/knowledge_base/scrape_textus_docs.py
 
 Deps: markdownify (direct), beautifulsoup4 + certifi (transitive). The certifi
 CA bundle is used explicitly because the venv Python otherwise can't verify
