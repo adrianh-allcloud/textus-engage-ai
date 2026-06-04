@@ -19,6 +19,12 @@ from apps.agents.lead_qualification.tools import build_tools
 # Sonnet for short conversational turns.
 MODEL_ID = "us.anthropic.claude-haiku-4-5-20251001-v1:0"
 
+# Extended thinking keeps the model's planning out of the visible text block:
+# reasoning goes to a `reasoningContent` block, the SMS goes to the `text` block
+# (see _extract_reply_text). max_tokens must exceed the thinking budget.
+THINKING_BUDGET_TOKENS = 1024
+MAX_TOKENS = 2048
+
 app = BedrockAgentCoreApp()
 
 HISTORY_LIMIT = 20
@@ -53,6 +59,22 @@ Answering factual questions:
 Use the lead profile and recent conversation below as your authoritative
 context. The latest message in the conversation is the one you must respond to.
 """
+
+
+def _extract_reply_text(result) -> str:
+    """Return the assistant's final SMS text, skipping reasoning/other blocks.
+
+    With extended thinking enabled the final message content is
+    [reasoningContent, text]; the reasoning block must never reach the lead, so
+    we return the first block that actually carries a `text` key.
+    """
+    message = getattr(result, "message", None)
+    if not message:
+        return ""
+    for block in message.get("content") or []:
+        if isinstance(block, dict) and "text" in block:
+            return block["text"]
+    return ""
 
 
 def _load_history(lead_id: str, current_message_id: str | None) -> list[dict]:
@@ -99,7 +121,16 @@ async def invoke(payload=None):
         system_prompt = SYSTEM_PROMPT_BASE + _profile_blurb(lead_id)
 
         agent = Agent(
-            model=BedrockModel(model_id=MODEL_ID),
+            model=BedrockModel(
+                model_id=MODEL_ID,
+                max_tokens=MAX_TOKENS,
+                additional_request_fields={
+                    "reasoning_config": {
+                        "type": "enabled",
+                        "budget_tokens": THINKING_BUDGET_TOKENS,
+                    }
+                },
+            ),
             system_prompt=system_prompt,
             name="LeadQualificationAgent",
             tools=build_tools(lead_id),
@@ -107,11 +138,7 @@ async def invoke(payload=None):
         )
         result = agent(inbound_body or "(no body)")
 
-        text = ""
-        if getattr(result, "message", None):
-            content = result.message.get("content") or []
-            if content and isinstance(content[0], dict):
-                text = content[0].get("text", "")
+        text = _extract_reply_text(result)
 
         if text.strip():
             Message(
