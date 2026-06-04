@@ -1,8 +1,9 @@
 """Tests for the lead-qualification agent's Strands tools.
 
-`schedule_message`, `get_lead_context`, `update_hubspot`, and `send_sms` are
-custom to this project; `current_time` and `calculator` come from
-`strands_tools` and are not tested here.
+`schedule_message`, `get_lead_context`, and `update_hubspot` are custom to this
+project; `current_time` and `calculator` come from `strands_tools` and are not
+tested here. There is no synchronous send tool — SMS sending is isolated to the
+stream-triggered dispatch lambda.
 """
 
 import json
@@ -111,40 +112,74 @@ def _fake_api_key_response():
     )
 
 
-def test_get_lead_context_calls_correct_url_and_returns_json(aws_env):
+def _seed_lead(aws_env, lead_id="+15551234567"):
+    """Seed a Lead + two Messages (one inbound, one outbound) directly in moto."""
+    aws_env["lead_profiles"].put_item(Item={
+        "lead_id": lead_id,
+        "first_name": "Test",
+        "last_name": "Lead",
+        "email": "test@example.com",
+        "status": "MQL",
+        "updated_at": "2026-01-01T00:00:00.000000+0000",
+    })
+    aws_env["messages"].put_item(Item={
+        "lead_id": lead_id,
+        "message_id": "msg-001",
+        "timestamp": "2026-01-01T10:00:00.000000+0000",
+        "direction": "inbound",
+        "status": "received",
+        "body": "Hello, I'm interested",
+    })
+    aws_env["messages"].put_item(Item={
+        "lead_id": lead_id,
+        "message_id": "msg-002",
+        "timestamp": "2026-01-01T10:01:00.000000+0000",
+        "direction": "outbound",
+        "status": "sent",
+        "body": "Thanks for reaching out!",
+    })
+
+
+def test_get_lead_context_reads_dynamodb_in_process(aws_env):
+    """get_lead_context reads the bound lead's profile + history directly from
+    DynamoDB — no HTTP hop to the API."""
+    _seed_lead(aws_env)
     tools = _build_http_tools(lead_id="+15551234567")
     get_lead_context = tools["get_lead_context"]
 
-    profile_data = {"lead_id": "+15551234567", "profile": {}, "recent_messages": []}
-    mock_resp = mock.Mock()
-    mock_resp.status_code = 200
-    mock_resp.json.return_value = profile_data
+    # No httpx mock: a network call would fail. The read must be in-process.
+    with mock.patch("httpx.get", side_effect=AssertionError("must not call the API")):
+        result = get_lead_context()  # no lead_id argument
 
-    with _fake_api_key_response():
-        with mock.patch("httpx.get", return_value=mock_resp) as mock_get:
-            result = get_lead_context(lead_id="+15551234567")
-
-    mock_get.assert_called_once()
-    call_kwargs = mock_get.call_args
-    assert "tools/lead-context" in call_kwargs[0][0]
-    assert call_kwargs[1]["params"] == {"lead_id": "+15551234567"}
-    assert call_kwargs[1]["headers"]["X-API-Key"] == "test-key-abc"
-    assert json.loads(result) == profile_data
+    data = json.loads(result)
+    assert data["lead_id"] == "+15551234567"
+    assert data["profile"]["email"] == "test@example.com"
+    assert data["profile"]["status"] == "MQL"
+    # recent_messages returned oldest-first (chronological)
+    assert [m["body"] for m in data["recent_messages"]] == [
+        "Hello, I'm interested",
+        "Thanks for reaching out!",
+    ]
 
 
-def test_get_lead_context_returns_error_string_on_failure(aws_env):
+def test_get_lead_context_takes_no_lead_id_parameter(aws_env):
+    """The tool spec exposes no `lead_id` input — it's bound, not requested."""
     tools = _build_http_tools(lead_id="+15551234567")
     get_lead_context = tools["get_lead_context"]
+    spec = get_lead_context.tool_spec
+    props = spec["inputSchema"]["json"].get("properties", {})
+    assert "lead_id" not in props
 
-    mock_resp = mock.Mock()
-    mock_resp.status_code = 404
 
-    with _fake_api_key_response():
-        with mock.patch("httpx.get", return_value=mock_resp):
-            result = get_lead_context(lead_id="+15551234567")
+def test_get_lead_context_returns_error_string_for_unknown_lead(aws_env):
+    """No Lead row → a sanitized error string, not an exception."""
+    tools = _build_http_tools(lead_id="+19998887777")
+    get_lead_context = tools["get_lead_context"]
+
+    result = get_lead_context()
 
     assert "error" in result
-    assert "404" in result
+    assert "not found" in result
 
 
 def test_update_hubspot_posts_correct_payload_and_returns_ok(aws_env):
@@ -164,7 +199,7 @@ def test_update_hubspot_posts_correct_payload_and_returns_ok(aws_env):
 
     mock_post.assert_called_once()
     call_args = mock_post.call_args
-    assert "tools/update-hubspot" in call_args[0][0]
+    assert "crm/update-hubspot" in call_args[0][0]
     sent_json = call_args[1]["json"]
     assert sent_json["hubspot_vid"] == "12345"
     assert sent_json["properties"] == {"lead_status": "SQL"}
@@ -172,28 +207,103 @@ def test_update_hubspot_posts_correct_payload_and_returns_ok(aws_env):
     assert result == "ok"
 
 
-def test_send_sms_posts_correct_payload_and_returns_message_id(aws_env):
+def test_send_sms_tool_is_not_registered(aws_env):
+    """SMS sending is isolated to the dispatch lambda — the agent has no send tool."""
     tools = _build_http_tools(lead_id="+15551234567")
-    send_sms = tools["send_sms"]
+    assert "send_sms" not in tools
 
-    mock_resp = mock.Mock()
-    mock_resp.status_code = 200
-    mock_resp.json.return_value = {
-        "status": "ok",
-        "message_id": "msg-uuid-123",
-        "textus_message_id": "textus-456",
+
+# ---------------------------------------------------------------------------
+# Knowledge-base tool tests (mock the bedrock-agent-runtime client)
+# ---------------------------------------------------------------------------
+
+
+def _get_kb_tool():
+    from apps.agents.lead_qualification.tools import build_tools
+
+    tools = build_tools(lead_id="+15551234567")
+    for t in tools:
+        if getattr(t, "tool_name", None) == "search_knowledge_base":
+            return t
+    raise AssertionError("search_knowledge_base tool missing from build_tools()")
+
+
+def _patch_kb_client(retrieve_return=None, side_effect=None):
+    fake = mock.Mock()
+    if side_effect is not None:
+        fake.retrieve.side_effect = side_effect
+    else:
+        fake.retrieve.return_value = retrieve_return
+    return mock.patch(
+        "apps.agents.lead_qualification.tools._bedrock_agent_runtime_client",
+        return_value=fake,
+    ), fake
+
+
+def test_search_kb_returns_formatted_chunks(aws_env, monkeypatch):
+    monkeypatch.setenv("KNOWLEDGE_BASE_ID", "KB123")
+    tool = _get_kb_tool()
+    retrieve_return = {
+        "retrievalResults": [
+            {
+                "content": {"text": "10DLC is 10-digit long code. Source: https://docs.textus.com/x"},
+                "location": {"s3Location": {"uri": "s3://kb/textus-docs/10dlc.md"}},
+            }
+        ]
     }
+    patcher, fake = _patch_kb_client(retrieve_return=retrieve_return)
+    with patcher:
+        result = tool(query="what is 10DLC?")
 
-    with _fake_api_key_response():
-        with mock.patch("httpx.post", return_value=mock_resp) as mock_post:
-            result = send_sms(body="Hi, following up!")
+    fake.retrieve.assert_called_once()
+    kwargs = fake.retrieve.call_args[1]
+    assert kwargs["knowledgeBaseId"] == "KB123"
+    assert kwargs["retrievalQuery"] == {"text": "what is 10DLC?"}
+    # Hierarchical chunking returns whole articles (~800-1400 tok each); 3 is
+    # ample context for an SMS-length reply without bloating the Haiku turn.
+    assert kwargs["retrievalConfiguration"]["vectorSearchConfiguration"]["numberOfResults"] == 3
+    assert "10-digit long code" in result
 
-    mock_post.assert_called_once()
-    call_args = mock_post.call_args
-    assert "tools/send-sms" in call_args[0][0]
-    sent_json = call_args[1]["json"]
-    assert sent_json["lead_id"] == "+15551234567"
-    assert sent_json["body"] == "Hi, following up!"
-    assert call_args[1]["headers"]["X-API-Key"] == "test-key-abc"
-    assert "msg-uuid-123" in result
-    assert "textus-456" in result
+
+def test_search_kb_empty_results(aws_env, monkeypatch):
+    monkeypatch.setenv("KNOWLEDGE_BASE_ID", "KB123")
+    tool = _get_kb_tool()
+    patcher, _ = _patch_kb_client(retrieve_return={"retrievalResults": []})
+    with patcher:
+        result = tool(query="unrelated")
+    assert result == "no relevant articles found"
+
+
+def test_search_kb_client_error_returns_error_string(aws_env, monkeypatch):
+    monkeypatch.setenv("KNOWLEDGE_BASE_ID", "KB123")
+    tool = _get_kb_tool()
+    patcher, _ = _patch_kb_client(side_effect=RuntimeError("boom"))
+    with patcher:
+        result = tool(query="anything")
+    assert "error" in result and "unavailable" in result
+
+
+def test_search_kb_logs_exception_but_hides_detail_from_llm(aws_env, monkeypatch, caplog):
+    """The retrieve failure is logged server-side (for CloudWatch root-cause) but
+    the LLM-facing string stays sanitized — no internal detail leaks through it."""
+    import logging
+
+    monkeypatch.setenv("KNOWLEDGE_BASE_ID", "KB123")
+    tool = _get_kb_tool()
+    patcher, _ = _patch_kb_client(side_effect=RuntimeError("boom-secret-detail"))
+    with caplog.at_level(logging.ERROR):
+        with patcher:
+            result = tool(query="anything")
+
+    # LLM never sees the underlying error detail...
+    assert "boom-secret-detail" not in result
+    assert "error" in result and "unavailable" in result
+    # ...but it IS captured in logs for debugging.
+    assert "boom-secret-detail" in caplog.text
+
+
+def test_search_kb_missing_env_returns_error_string(aws_env, monkeypatch):
+    monkeypatch.delenv("KNOWLEDGE_BASE_ID", raising=False)
+    tool = _get_kb_tool()
+    result = tool(query="anything")
+    assert "error" in result and "unavailable" in result

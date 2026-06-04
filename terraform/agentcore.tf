@@ -54,6 +54,16 @@ data "archive_file" "agent_source" {
   }
 
   source {
+    content  = file("${path.root}/../src/apps/agents/lead_qualification/services/__init__.py")
+    filename = "src/apps/agents/lead_qualification/services/__init__.py"
+  }
+
+  source {
+    content  = file("${path.root}/../src/apps/agents/lead_qualification/services/lead_context.py")
+    filename = "src/apps/agents/lead_qualification/services/lead_context.py"
+  }
+
+  source {
     content  = file("${path.root}/../src/lib/__init__.py")
     filename = "src/lib/__init__.py"
   }
@@ -103,8 +113,8 @@ module "agentcore_runtime" {
   # Default to the source-archive MD5 so each content change becomes a new
   # immutable ECR tag and forces an AgentCore runtime version bump. A
   # mutable tag like "latest" leaves Terraform unable to detect rollouts.
-  image_tag         = var.image_tag != "" ? var.image_tag : data.archive_file.agent_source.output_md5
-  network_mode      = var.network_mode
+  image_tag    = var.image_tag != "" ? var.image_tag : data.archive_file.agent_source.output_md5
+  network_mode = var.network_mode
   # Agent runtime needs the table names so pynamodb models bind correctly
   # at import time (Lead/Message read os.environ in Meta).
   environment_variables = merge(
@@ -113,6 +123,7 @@ module "agentcore_runtime" {
       LEAD_PROFILES_TABLE = module.data.lead_profiles_table_name
       SECRETS_NAME        = module.data.api_keys_secret_name
       API_BASE_URL        = module.api.api_url
+      KNOWLEDGE_BASE_ID   = module.knowledge_base.knowledge_base_id
     },
     var.agentcore_environment_variables,
   )
@@ -164,6 +175,12 @@ data "aws_iam_policy_document" "agent_app_perms" {
     effect    = "Allow"
     actions   = ["secretsmanager:GetSecretValue"]
     resources = [module.data.api_keys_secret_arn]
+  }
+  statement {
+    sid       = "RetrieveKnowledgeBase"
+    effect    = "Allow"
+    actions   = ["bedrock:Retrieve"]
+    resources = [module.knowledge_base.knowledge_base_arn]
   }
 }
 

@@ -1,6 +1,7 @@
 """Strands tool definitions for the lead-qualification agent."""
 
 import json
+import logging
 import os
 import time
 import uuid
@@ -14,6 +15,13 @@ from strands_tools import calculator, current_time
 from lib.enums import Direction, Status
 from lib.schemas.messages import Message
 from lib.time import parse_iso, to_iso
+
+from apps.agents.lead_qualification.services.lead_context import (
+    LeadContextService,
+    LeadNotFound,
+)
+
+logger = logging.getLogger(__name__)
 
 _API_BASE_URL = os.environ.get("API_BASE_URL", "")
 
@@ -43,8 +51,50 @@ def _api_headers() -> dict:
     return {"X-API-Key": _get_api_key(), "Content-Type": "application/json"}
 
 
+def _bedrock_agent_runtime_client():
+    """Separate helper so tests can patch the client without touching boto3 global state."""
+    return boto3.client("bedrock-agent-runtime")
+
+
+@tool
+def search_knowledge_base(query: str) -> str:
+    """Search the TextUs knowledge base for facts to answer a lead's question.
+
+    Call this BEFORE answering any factual question about the TextUs platform
+    (features, setup, 10DLC / compliance, pricing nuance). Answer ONLY from what
+    this returns. If it returns no useful results, defer to a human — never invent
+    an answer.
+
+    Args:
+        query: A focused natural-language search query derived from the lead's question.
+    """
+    kb_id = os.environ.get("KNOWLEDGE_BASE_ID")
+    if not kb_id:
+        return "error: knowledge lookup unavailable"
+    try:
+        resp = _bedrock_agent_runtime_client().retrieve(
+            knowledgeBaseId=kb_id,
+            retrievalQuery={"text": query},
+            retrievalConfiguration={"vectorSearchConfiguration": {"numberOfResults": 3}},
+        )
+    except Exception:
+        # Log the real cause server-side for CloudWatch root-cause analysis, but
+        # don't echo the exception back to the LLM — it can carry request IDs /
+        # internal detail that would land in logs verbatim via the tool result.
+        logger.exception("knowledge base retrieve failed (query=%r)", query)
+        return "error: knowledge lookup unavailable"
+
+    chunks = []
+    for r in resp.get("retrievalResults", []):
+        text = ((r.get("content") or {}).get("text") or "").strip()
+        if text:
+            chunks.append(text)
+    if not chunks:
+        return "no relevant articles found"
+    return "\n\n---\n\n".join(chunks)
+
+
 def build_tools(lead_id: str) -> list:
-    """`schedule_message` and `send_sms` are closures bound to `lead_id`."""
 
     @tool
     def schedule_message(body: str, when_iso: str) -> str:
@@ -80,47 +130,35 @@ def build_tools(lead_id: str) -> list:
         return f"scheduled for {ts} (message_id={message_id})"
 
     @tool
-    def get_lead_context(lead_id: str) -> str:
-        """Fetch the lead's profile and recent conversation history from the API."""
-        resp = httpx.get(
-            f"{_API_BASE_URL}/tools/lead-context",
-            params={"lead_id": lead_id},
-            headers=_api_headers(),
-            timeout=10.0,
-        )
-        if resp.status_code != 200:
-            return f"error: lead-context fetch failed ({resp.status_code})"
-        return json.dumps(resp.json())
+    def get_lead_context() -> str:
+        """Fetch the current lead's profile and recent conversation history.
+
+        The lead is fixed for this conversation — you do not (and cannot) choose
+        which lead to look up; just call this with no arguments.
+        """
+        try:
+            return json.dumps(LeadContextService().fetch(lead_id))
+        except LeadNotFound:
+            return f"error: lead {lead_id} not found"
 
     @tool
     def update_hubspot(hubspot_vid: str, properties: dict) -> str:
         """Update HubSpot contact properties (lead_status, qualification_notes, etc.)."""
         resp = httpx.post(
-            f"{_API_BASE_URL}/tools/update-hubspot",
+            f"{_API_BASE_URL}/crm/update-hubspot",
             json={"hubspot_vid": hubspot_vid, "properties": properties},
             headers=_api_headers(),
             timeout=15.0,
         )
         if resp.status_code != 200:
-            # Don't echo resp.text — may contain PII or upstream stack traces
-            # that end up in CloudWatch logs verbatim via the LLM result.
             return f"error: update-hubspot failed (HTTP {resp.status_code})"
         return "ok"
 
-    @tool
-    def send_sms(body: str) -> str:
-        """Send an SMS to the lead SYNCHRONOUSLY (returns the TextUs message_id).
-        Use this when you need immediate confirmation of delivery. For normal
-        replies, prefer letting the agent's final text be sent automatically."""
-        resp = httpx.post(
-            f"{_API_BASE_URL}/tools/send-sms",
-            json={"lead_id": lead_id, "body": body},
-            headers=_api_headers(),
-            timeout=20.0,
-        )
-        if resp.status_code != 200:
-            return f"error: send-sms failed (HTTP {resp.status_code})"
-        data = resp.json()
-        return f"sent (message_id={data['message_id']}, textus_id={data.get('textus_message_id', '')})"
-
-    return [schedule_message, get_lead_context, update_hubspot, send_sms, current_time, calculator]
+    return [
+        schedule_message,
+        get_lead_context,
+        update_hubspot,
+        search_knowledge_base,
+        current_time,
+        calculator,
+    ]

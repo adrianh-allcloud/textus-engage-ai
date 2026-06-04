@@ -20,6 +20,10 @@ output "knowledge_base_bucket" {
   value = aws_s3_bucket.knowledge_base.id
 }
 
+output "knowledge_base_bucket_arn" {
+  value = aws_s3_bucket.knowledge_base.arn
+}
+
 output "docs_bucket" {
   value = aws_s3_bucket.docs.id
 }

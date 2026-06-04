@@ -4,6 +4,7 @@ import base64
 import hashlib
 import hmac
 import json
+import unittest.mock as mock
 
 
 def _textus_sig(body: bytes, secret: str) -> str:
@@ -92,3 +93,37 @@ def test_hubspot_webhook_rejects_bad_signature(client):
         headers={"X-HubSpot-Signature-v3": "AAAA", "Content-Type": "application/json"},
     )
     assert resp.status_code == 401
+
+
+# The detail-type the publisher emits MUST match the EventBridge rule patterns
+# (terraform/modules/compute/ingestion.tf) and the ingest handler fixtures
+# (tests/events/*.json). A mismatch silently drops the event — the rule never
+# matches, so the ingest lambda never fires and nothing reaches DynamoDB.
+def test_publish_textus_emits_canonical_detail_type():
+    from apps.api.services import webhook_publisher as wp
+
+    pub = wp.WebhookPublisher(event_bus_name="test-bus")
+    with mock.patch.object(wp, "verify_textus_signature", return_value=True), \
+         mock.patch.object(wp, "publish_event") as publish:
+        pub.publish_textus(b'{"event": "test"}', "sig")
+
+    publish.assert_called_once()
+    kwargs = publish.call_args.kwargs
+    assert kwargs["source"] == "textus.webhook"
+    assert kwargs["detail_type"] == "textus.sms.inbound"
+    assert kwargs["bus_name"] == "test-bus"
+
+
+def test_publish_hubspot_emits_canonical_detail_type():
+    from apps.api.services import webhook_publisher as wp
+
+    pub = wp.WebhookPublisher(event_bus_name="test-bus")
+    with mock.patch.object(wp, "verify_hubspot_signature", return_value=True), \
+         mock.patch.object(wp, "publish_event") as publish:
+        pub.publish_hubspot(b'{"event": "test"}', "sig")
+
+    publish.assert_called_once()
+    kwargs = publish.call_args.kwargs
+    assert kwargs["source"] == "textus.webhook"
+    assert kwargs["detail_type"] == "hubspot.mql.received"
+    assert kwargs["bus_name"] == "test-bus"

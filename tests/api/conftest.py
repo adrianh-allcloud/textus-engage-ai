@@ -150,35 +150,3 @@ def _clear_dependency_overrides():
     from apps.api.settings import get_secrets
     app.dependency_overrides.clear()
     get_secrets.cache_clear()  # lru_cache holds the validated Secrets forever otherwise
-
-
-@pytest.fixture
-def seed_lead_data(aws_env):
-    """Seed a Lead and a few Messages for tool endpoint tests."""
-    # Seed lead profile via boto3 directly
-    aws_env["lead_profiles"].put_item(Item={
-        "lead_id": "+15551234567",
-        "first_name": "Test",
-        "last_name": "Lead",
-        "email": "test@example.com",
-        "status": "MQL",
-        "updated_at": "2026-01-01T00:00:00.000000+0000",
-    })
-
-    # Seed a couple of messages
-    aws_env["messages"].put_item(Item={
-        "lead_id": "+15551234567",
-        "message_id": "msg-001",
-        "timestamp": "2026-01-01T10:00:00.000000+0000",
-        "direction": "inbound",
-        "status": "received",
-        "body": "Hello, I'm interested",
-    })
-    aws_env["messages"].put_item(Item={
-        "lead_id": "+15551234567",
-        "message_id": "msg-002",
-        "timestamp": "2026-01-01T10:01:00.000000+0000",
-        "direction": "outbound",
-        "status": "sent",
-        "body": "Thanks for reaching out!",
-    })

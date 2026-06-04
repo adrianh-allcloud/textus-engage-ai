@@ -13,6 +13,16 @@ module "foundation" {
   powertools_layer_version = var.powertools_layer_version
 }
 
+module "knowledge_base" {
+  source = "./modules/knowledge_base"
+
+  name                      = "${var.project_name}-kb"
+  collection_name           = "${var.project_name}-kb"
+  knowledge_base_bucket_arn = module.foundation.knowledge_base_bucket_arn
+  kms_key_arn               = module.foundation.kms_key_arn
+  region                    = var.aws_region
+}
+
 module "data" {
   source = "./modules/data"
 

@@ -42,6 +42,14 @@ output "docs_bucket" {
   value       = module.foundation.docs_bucket
 }
 
+output "knowledge_base_id" {
+  value = module.knowledge_base.knowledge_base_id
+}
+
+output "knowledge_base_data_source_id" {
+  value = module.knowledge_base.data_source_id
+}
+
 output "dynamodb_tables" {
   description = "DynamoDB table names"
   value = {
@@ -60,15 +68,15 @@ output "ssm_parameters" {
 }
 
 # --- AgentCore Runtime (proxied from root-level module.agentcore_runtime) ---
-output "agentcore_runtime_id"            { value = module.agentcore_runtime.runtime_id }
-output "agentcore_runtime_arn"           { value = module.agentcore_runtime.runtime_arn }
-output "agentcore_runtime_version"       { value = module.agentcore_runtime.runtime_version }
-output "agentcore_ecr_repository_url"    { value = module.agentcore_runtime.ecr_repository_url }
-output "agentcore_ecr_repository_arn"    { value = module.agentcore_runtime.ecr_repository_arn }
-output "agentcore_execution_role_arn"    { value = module.agentcore_runtime.execution_role_arn }
+output "agentcore_runtime_id" { value = module.agentcore_runtime.runtime_id }
+output "agentcore_runtime_arn" { value = module.agentcore_runtime.runtime_arn }
+output "agentcore_runtime_version" { value = module.agentcore_runtime.runtime_version }
+output "agentcore_ecr_repository_url" { value = module.agentcore_runtime.ecr_repository_url }
+output "agentcore_ecr_repository_arn" { value = module.agentcore_runtime.ecr_repository_arn }
+output "agentcore_execution_role_arn" { value = module.agentcore_runtime.execution_role_arn }
 output "agentcore_codebuild_project_name" { value = module.agentcore_runtime.codebuild_project_name }
 output "agentcore_codebuild_project_arn" { value = module.agentcore_runtime.codebuild_project_arn }
-output "agentcore_source_bucket_name"    { value = module.agentcore_runtime.source_bucket_name }
-output "agentcore_source_bucket_arn"     { value = module.agentcore_runtime.source_bucket_arn }
-output "agentcore_source_object_key"     { value = module.agentcore_runtime.source_object_key }
-output "agentcore_source_code_md5"       { value = data.archive_file.agent_source.output_md5 }
+output "agentcore_source_bucket_name" { value = module.agentcore_runtime.source_bucket_name }
+output "agentcore_source_bucket_arn" { value = module.agentcore_runtime.source_bucket_arn }
+output "agentcore_source_object_key" { value = module.agentcore_runtime.source_object_key }
+output "agentcore_source_code_md5" { value = data.archive_file.agent_source.output_md5 }

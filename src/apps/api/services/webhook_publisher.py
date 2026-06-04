@@ -20,12 +20,12 @@ class WebhookPublisher:
     def publish_textus(self, body_bytes: bytes, signature: str) -> None:
         if not verify_textus_signature(body_bytes, signature):
             raise InvalidWebhookSignature()
-        self._publish(body_bytes, detail_type="textus.message")
+        self._publish(body_bytes, detail_type="textus.sms.inbound")
 
     def publish_hubspot(self, body_bytes: bytes, signature: str) -> None:
         if not verify_hubspot_signature(body_bytes, signature):
             raise InvalidWebhookSignature()
-        self._publish(body_bytes, detail_type="hubspot.event")
+        self._publish(body_bytes, detail_type="hubspot.mql.received")
 
     def _publish(self, body_bytes: bytes, *, detail_type: str) -> None:
         try:

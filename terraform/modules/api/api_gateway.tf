@@ -4,10 +4,11 @@
 # All routes proxied to the api Lambda (FastAPI + Mangum), which handles:
 #   POST /webhooks/hubspot  — HMAC validation + EventBridge
 #   POST /webhooks/textus   — HMAC validation + EventBridge
-#   GET  /tools/lead-context
-#   POST /tools/update-hubspot
-#   POST /tools/send-sms
+#   POST /crm/update-hubspot  — credential boundary for the HubSpot write
 #   GET  /healthz
+#
+# The agent reads lead context in-process (no API route) and never sends SMS
+# directly — outbound SMS is owned by the DDB-stream-triggered dispatch lambda.
 ###############################################################################
 
 resource "aws_api_gateway_rest_api" "api" {

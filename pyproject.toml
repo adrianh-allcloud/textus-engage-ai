@@ -17,6 +17,11 @@ dev = [
     "aws-xray-sdk>=2.14",
     "boto3>=1.35",
     "ipykernel>=6.29",
+    # Deploy-time: terraform/modules/knowledge_base/scripts/create_oss_index.py
+    # signs AOSS index-creation requests via opensearch-py's AWSV4 signer
+    # (RequestsHttpConnection needs requests).
+    "opensearch-py>=2.6",
+    "requests>=2.31",
 ]
 
 # Shared by every Lambda function — pulled in via include-group from each
@@ -59,7 +64,10 @@ api = [
 # inherited from the dev group) because the agent container must not
 # depend on dev-only deps.
 agent = [
-    "strands-agents",
+    # >=1.41.0: native Bedrock CountTokens is opt-in (default off) and
+    # unsupported-model failures are cached. Earlier versions called
+    # CountTokens every turn, erroring on models that don't support it.
+    "strands-agents>=1.41.0",
     "strands-agents-tools",
     "boto3>=1.35",
     "bedrock-agentcore",

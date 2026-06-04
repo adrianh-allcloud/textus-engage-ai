@@ -5,7 +5,7 @@ import os
 from fastapi import FastAPI
 from mangum import Mangum
 
-from .routes import webhooks, tools
+from .routes import webhooks, crm
 
 app = FastAPI(
     title="textus-lead-qualification API",
@@ -14,7 +14,7 @@ app = FastAPI(
 )
 
 app.include_router(webhooks.router, prefix="/webhooks", tags=["webhooks"])
-app.include_router(tools.router, prefix="/tools", tags=["tools"])
+app.include_router(crm.router, prefix="/crm", tags=["crm"])
 
 
 @app.get("/healthz", include_in_schema=False)
