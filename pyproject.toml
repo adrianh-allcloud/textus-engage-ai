@@ -22,6 +22,7 @@ dev = [
     # (RequestsHttpConnection needs requests).
     "opensearch-py>=2.6",
     "requests>=2.31",
+    "rich>=13.7",
 ]
 
 # Shared by every Lambda function — pulled in via include-group from each

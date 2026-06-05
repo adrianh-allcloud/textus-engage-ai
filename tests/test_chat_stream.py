@@ -80,3 +80,19 @@ def test_poll_once_enqueues_outbound_reply():
     ev = r.events.get_nowait()
     assert ev.body == "Hi Jane!" and ev.is_new is True
     assert r.events.empty()  # the inbound record was filtered out
+
+
+def test_parse_command():
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).parent.parent / "chat-cli"))
+    from chat import parse_command
+
+    assert parse_command("how are you") == ("turn", "how are you")
+    assert parse_command("   ") == ("noop", "")
+    assert parse_command("/quit") == ("quit", "")
+    assert parse_command("/q") == ("quit", "")
+    assert parse_command("/fresh") == ("fresh", "")
+    assert parse_command("/history 20") == ("history", "20")
+    assert parse_command("/help") == ("help", "")
+    assert parse_command("/bogus") == ("help", "")
