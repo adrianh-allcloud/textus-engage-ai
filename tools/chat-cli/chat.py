@@ -21,6 +21,8 @@ from pathlib import Path
 
 import boto3
 from boto3.dynamodb.conditions import Key
+from rich import box
+from rich.align import Align
 from rich.console import Console
 from rich.panel import Panel
 from rich.text import Text
@@ -85,14 +87,25 @@ def purge(region, table, lead_id):
     return len(items)
 
 
+def _bubble(body, *, title, title_align, border, subtitle=None):
+    """A rounded chat bubble sized to its content (so multi-line stays grouped)."""
+    return Panel(
+        Text(body or "", style="white"),
+        title=title, title_align=title_align,
+        subtitle=subtitle, subtitle_align="right",
+        border_style=border, box=box.ROUNDED, expand=False, padding=(0, 1),
+    )
+
+
 def show_inbound(body):
-    console.print(Text("you › ", style="bold cyan") + Text(body or "", style="white"))
+    # Your messages: right-aligned cyan bubble.
+    console.print(Align.right(_bubble(body, title="you", title_align="right", border="cyan")))
 
 
 def show_agent(body, ts):
-    when = f"  · {ts[11:16]}" if ts else ""
-    console.print(Text("🤖 ", style="bold magenta") + Text(body or "", style="white")
-                  + Text(when, style="dim"))
+    # Agent messages: left-aligned magenta bubble with a time subtitle.
+    when = ts[11:16] if ts else None
+    console.print(_bubble(body, title="🤖", title_align="left", border="magenta", subtitle=when))
 
 
 def render_history(region, table, lead_id, limit):
@@ -169,7 +182,7 @@ def main():
     try:
         while True:
             try:
-                line = console.input("[bold cyan]you ›[/] ")
+                line = console.input("[dim]›[/] ")
             except EOFError:
                 break
             kind, arg = parse_command(line)
@@ -190,7 +203,8 @@ def main():
                 render_history(args.region, args.table, args.phone,
                                int(arg) if arg.isdigit() else args.history)
                 continue
-            # chat turn
+            # chat turn — echo it as a right bubble, then send.
+            show_inbound(arg)
             body = C.build_textus_body(args.phone, arg)
             rc = C.send_webhook(
                 label="TEXTUS", url=f"{C.DEFAULT_BASE_URL}/webhooks/textus",
