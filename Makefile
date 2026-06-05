@@ -77,7 +77,7 @@ sim-mql: _require-phone ## Simulate HubSpot MQL webhook → create lead profile 
 	@$(SIM_MQL)
 
 chat: _require-phone ## Live CLI chat with the agent (PHONE/SIM_PHONE=+1...; extra flags via ARGS, e.g. ARGS=--fresh)
-	@uv run python chat-cli/chat.py --phone "$(PHONE)" $(ARGS)
+	@uv run python tools/chat-cli/chat.py --phone "$(PHONE)" $(ARGS)
 
 # Swallow positional words (e.g. the "Hello" in `make sim-sms "Hello"`) so they
 # aren't treated as their own targets. Only matches names with no explicit rule.

@@ -8,8 +8,8 @@ conversation history for the chat phone; --fresh purges it first.
 WARNING: every turn sends a REAL SMS to the chat phone via dispatch-messages.
 
 Examples:
-  python chat-cli/chat.py --phone +1XXXXXXXXXX
-  python chat-cli/chat.py --phone +1XXXXXXXXXX --fresh
+  python tools/chat-cli/chat.py --phone +1XXXXXXXXXX
+  python tools/chat-cli/chat.py --phone +1XXXXXXXXXX --fresh
 """
 
 import argparse
@@ -25,7 +25,7 @@ from rich.console import Console
 from rich.panel import Panel
 from rich.text import Text
 
-REPO_ROOT = Path(__file__).resolve().parents[1]
+REPO_ROOT = Path(__file__).resolve().parents[2]  # tools/chat-cli/ → repo root
 sys.path.insert(0, str(REPO_ROOT / "tools" / "webhook_sim"))
 import sim_common as C  # noqa: E402
 
