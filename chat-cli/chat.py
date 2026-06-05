@@ -119,6 +119,15 @@ def wait_for_reply(reader, seen, timeout=90.0):
                 break
     if ev:
         show_agent(ev.body, ev.timestamp)
+        # Drain any further replies already queued for this turn (multi-part).
+        while True:
+            try:
+                extra = reader.events.get_nowait()
+            except queue.Empty:
+                break
+            if extra.is_new and extra.message_id not in seen:
+                seen[extra.message_id] = True
+                show_agent(extra.body, extra.timestamp)
     else:
         console.print("[dim]…still processing (no reply yet). Keep typing or /quit.[/]")
 
