@@ -97,6 +97,17 @@ def _bubble(body, *, title, title_align, border, subtitle=None):
     )
 
 
+def _erase_input(typed, prompt_width=2):
+    """Erase the terminal's echo of the just-entered line(s) so we can replace it
+    with a rendered bubble. No-op when not attached to a real terminal."""
+    if not console.is_terminal:
+        return
+    width = console.width or 80
+    rows = max(1, -(-(prompt_width + len(typed)) // width))  # ceil division
+    console.file.write("\r" + "\x1b[1A\x1b[2K" * rows)
+    console.file.flush()
+
+
 def show_inbound(body):
     # Your messages: right-aligned cyan bubble.
     console.print(Align.right(_bubble(body, title="you", title_align="right", border="cyan")))
@@ -203,7 +214,8 @@ def main():
                 render_history(args.region, args.table, args.phone,
                                int(arg) if arg.isdigit() else args.history)
                 continue
-            # chat turn — echo it as a right bubble, then send.
+            # chat turn — clear the raw typed echo, then show it as a right bubble.
+            _erase_input(line)
             show_inbound(arg)
             body = C.build_textus_body(args.phone, arg)
             rc = C.send_webhook(
