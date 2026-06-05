@@ -1,0 +1,127 @@
+# External Integrations
+
+Technical reference for the three external systems the agent integrates with,
+derived from the code. Credentials live in AWS Secrets Manager
+(`textus-lead-qual/api-keys`) — see [Secrets](#secrets) below. For where each
+integration sits in the pipeline, see [system-architecture.md](system-architecture.md).
+
+---
+
+## HubSpot
+
+Source of marketing-qualified leads (inbound) and target for qualification
+write-backs (outbound). Auth: a **Private App** bearer token (`hubspot_api_key`)
+— a Private App is used because it supports both webhook delivery and CRM writes
+in one credential (see [decisions.md](decisions.md) §12).
+
+### Inbound — MQL webhook
+
+- Delivered to `POST /webhooks/hubspot`; re-published to EventBridge as
+  detail-type `hubspot.mql.received`, source `textus.webhook`.
+- **Signature:** `X-HubSpot-Signature-v3` — the app verifies base64
+  HMAC-SHA256 over the raw request body (`src/apps/api/auth.py`).
+- **Idempotency key:** HubSpot `vid` (`detail."vid" || objectId || id`).
+- **Properties ingested** (`detail.properties.*.value`): `phone` (→ `lead_id`,
+  E.164), `email`, `firstname`, `lastname`, `company`, `hs_analytics_source`
+  (→ `lead_source`), the five UTMs (`utm_source/medium/campaign/content/term`),
+  `lifecyclestage`, `hs_lead_status`. The raw `detail` is stored on the lead for
+  reference. HubSpot `vid` is kept as `hubspot_vid`.
+
+### Outbound — contact write-back
+
+- `HubspotService.update_contact` (`src/apps/api/services/hubspot.py`):
+  `PATCH {hubspot_base_url}/crm/v3/objects/contacts/{hubspot_vid}` with body
+  `{"properties": {...}}`, `Authorization: Bearer <hubspot_api_key>`.
+- Reached only via the API route `POST /crm/update-hubspot`, which the agent's
+  `update_hubspot` tool calls (credential boundary — see decisions §8).
+- Status handling: 200 ok; 404 → not-found; other 4xx → rejected; 5xx → server
+  error.
+
+---
+
+## TextUs
+
+The SMS platform: inbound messages + delivery callbacks (inbound) and outbound
+sends. Auth: bearer token (`textus_api_key`); the account is addressed by
+`textus_account_slug`.
+
+### Inbound — SMS webhook & delivery callbacks
+
+- Delivered to `POST /webhooks/textus`; re-published to EventBridge as
+  detail-type `textus.sms.inbound`, source `textus.webhook`.
+- **Signature:** `X-TextUs-Signature` — hex HMAC-SHA256 over the raw body.
+- **Idempotency key:** `[detail.message.id, detail.message.status]` (each
+  delivery-status transition processes once).
+- **Fields used** (`ingest_sms`): `conversation.phoneNumber` (→ `lead_id`),
+  `conversation.slug` (→ session), `message.id` (→ `textus_message_id`),
+  `message.body`, `message.direction`, `message.status`,
+  `message.displayTimestamp`, `assignedContact` name/id, `action`.
+- **Direction normalization:** `in`/`incoming` → `inbound`,
+  `out`/`outgoing` → `outbound` (TextUs sends `in`/`out` in practice; docs use
+  the longer forms — both are handled).
+- **Outbound delivery callbacks** arrive on the same webhook: they reconcile the
+  status of the originating row in place (matched by `textus_message_id` via the
+  `textus-message-id-index` GSI) rather than creating a new row, and do not
+  re-trigger the agent.
+
+### Outbound — send
+
+- `dispatch_messages` (`src/apps/lambdas/dispatch_messages/handler.py`):
+  `POST {textus_base_url}/{account_slug}/messages` with body
+  `{"to": <lead_id>, "body": <text>, "channel": "sms"}`,
+  `Authorization: Bearer <textus_api_key>`,
+  `Accept: application/vnd.textus+jsonld`.
+- On success the response `id` is stored as `textus_message_id` and the row's
+  status is set from `deliveryState`; the row `timestamp` is rewritten to the
+  actual send instant. 5xx / network errors raise so the (SQS-backed) invocation
+  retries; non-retryable rejections set `REJECTED`.
+- The agent never sends directly — all outbound goes through this dispatcher
+  (decisions §5, §7).
+
+---
+
+## ZoomInfo
+
+Lead enrichment, triggered by the `lead.created` event (`enrich_lead`). Auth:
+username/password (`zoominfo_username` / `zoominfo_password`) exchanged for a JWT.
+
+- **Authenticate:** `POST {zoominfo_base_url}/authenticate`
+  `{"username","password"}` → `{"jwt": ...}`. The JWT (valid ~60 min) is cached
+  ~55 min across warm invocations.
+- **Contact enrich:** `POST /enrich/contact`
+  `{"matchPersonInput":[{"emailAddress": <email>}], "outputFields":[...]}`
+  → first match in `data[]`. Output fields include name, email, phone, jobTitle,
+  managementLevel, company, location, linkedInUrl.
+- **Company enrich:** `POST /enrich/company`
+  `{"matchCompanyInput":[{"companyId": <id>}], "outputFields":[...]}` using the
+  `companyId` from the contact result. Output fields include name, website,
+  revenue, employeeCount, industry, location.
+- Result is stored on the lead as `enrichment_data` (JSON) with
+  `enrichment_status` (`completed` / `skipped_no_email` / `failed`). Enrichment
+  is **non-blocking** for the SMS flow — a lead with no email is skipped; auth or
+  HTTP errors mark `failed` without halting qualification.
+
+> Status: ZoomInfo authentication is currently failing in the deployed
+> environment (HTTP 400) — see `JIRA_TICKETS.md`.
+
+---
+
+## Secrets
+
+All credentials are JSON fields in the Secrets Manager secret
+`textus-lead-qual/api-keys` (KMS-encrypted), fetched at runtime via
+`lib.secrets` / `apps.api.settings`:
+
+| Key | Used by |
+|-----|---------|
+| `hubspot_api_key` | HubSpot CRM write-back (`/crm`) |
+| `hubspot_webhook_secret` | HubSpot inbound HMAC verification |
+| `textus_api_key` | TextUs send (`dispatch_messages`) |
+| `textus_account_slug` | TextUs send (account path) |
+| `textus_webhook_secret` | TextUs inbound HMAC verification |
+| `agent_api_key` | Agent → API auth for `/crm` |
+| `zoominfo_username` / `zoominfo_password` | ZoomInfo enrichment |
+
+Populate after the first deploy (see the README "Populate secrets" step);
+Terraform ignores subsequent `secret_string` changes so applies don't clobber
+real values.

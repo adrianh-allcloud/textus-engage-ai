@@ -198,6 +198,7 @@ context in-process and never sends SMS directly).
 
 ## See also
 
+- [decisions.md](decisions.md) — architecture decisions (identity, idempotency, agent framework, KB chunking, …).
+- [integrations.md](integrations.md) — HubSpot / TextUs / ZoomInfo technical reference + secrets.
 - [dev-tooling.md](dev-tooling.md) — webhook simulators, chat-cli, KB pipeline.
-- `docs/internal/` (local only) — ADR-001/002/003, delivery documentation, data-sources inventory.
 - `JIRA_TICKETS.md` — open issues / follow-ups.

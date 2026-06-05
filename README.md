@@ -118,6 +118,7 @@ make chat                                # live conversation with the agent
 ## Documentation
 
 - [docs/system-architecture.md](docs/system-architecture.md) — current end-to-end architecture (Mermaid)
+- [docs/decisions.md](docs/decisions.md) — architecture decisions (identity, idempotency, agent framework, KB chunking, …)
+- [docs/integrations.md](docs/integrations.md) — HubSpot / TextUs / ZoomInfo technical reference + secrets
 - [docs/dev-tooling.md](docs/dev-tooling.md) — webhook simulators, chat-cli, KB pipeline
 - `JIRA_TICKETS.md` — open issues / follow-ups
-- `docs/internal/` (local only, gitignored) — ADR-001/002/003, delivery documentation, data-sources inventory, AgentCore notes
