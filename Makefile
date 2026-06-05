@@ -20,7 +20,7 @@ TF          := terraform -chdir=$(TF_DIR)
 -include .env
 
 .PHONY: help test plan apply destroy tail-logs scrape-docs strip-docs docs \
-        sim-sms sim-mql
+        sim-sms sim-mql chat
 
 help: ## Show available targets
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
@@ -75,6 +75,9 @@ sim-sms: _require-phone ## Simulate inbound TextUs SMS (MSG="text", PHONE/SIM_PH
 
 sim-mql: _require-phone ## Simulate HubSpot MQL webhook → create lead profile (PHONE/SIM_PHONE=+1...)
 	@$(SIM_MQL)
+
+chat: _require-phone ## Live CLI chat with the agent (PHONE/SIM_PHONE=+1...; extra flags via ARGS, e.g. ARGS=--fresh)
+	@uv run python chat-cli/chat.py --phone "$(PHONE)" $(ARGS)
 
 # Swallow positional words (e.g. the "Hello" in `make sim-sms "Hello"`) so they
 # aren't treated as their own targets. Only matches names with no explicit rule.
