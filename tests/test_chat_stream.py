@@ -53,3 +53,30 @@ def test_parse_outbound_ignores_remove_and_no_image():
     from stream_reader import _parse_outbound
     assert _parse_outbound(_rec("REMOVE"), LEAD) is None
     assert _parse_outbound({"eventName": "INSERT", "dynamodb": {}}, LEAD) is None
+
+
+class _FakeStreams:
+    def __init__(self, records):
+        self._records = records
+        self.calls = 0
+
+    def get_records(self, ShardIterator, Limit=100):
+        self.calls += 1
+        if self.calls == 1:
+            return {"Records": self._records, "NextShardIterator": "it-1"}
+        return {"Records": [], "NextShardIterator": "it-1"}
+
+
+def test_poll_once_enqueues_outbound_reply():
+    from stream_reader import MessageStreamReader
+    fake = _FakeStreams([
+        _rec("INSERT", body="Hi Jane!", mid="m1"),
+        _rec("INSERT", direction="inbound", mid="m2"),   # filtered out
+    ])
+    r = MessageStreamReader("tbl", LEAD, "us-east-1",
+                            dynamodb_client=object(), streams_client=fake)
+    iters = r._poll_once({"shard-1": "it-0"})
+    assert iters["shard-1"] == "it-1"
+    ev = r.events.get_nowait()
+    assert ev.body == "Hi Jane!" and ev.is_new is True
+    assert r.events.empty()  # the inbound record was filtered out
