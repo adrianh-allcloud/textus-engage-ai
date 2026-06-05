@@ -83,9 +83,6 @@ def test_poll_once_enqueues_outbound_reply():
 
 
 def test_parse_command():
-    import sys
-    from pathlib import Path
-    sys.path.insert(0, str(Path(__file__).parent.parent / "chat-cli"))
     from chat import parse_command
 
     assert parse_command("how are you") == ("turn", "how are you")
