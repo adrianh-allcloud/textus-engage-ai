@@ -1,124 +1,123 @@
 # TextUs Lead Qualification Agent
 
-Conversational SMS AI agent that engages marketing-qualified leads (MQLs) from HubSpot and qualifies them to sales-qualified lead (SQL) or sales-accepted lead (SAL) status via SMS conversations on the TextUs platform.
+Conversational SMS AI agent that engages marketing-qualified leads (MQLs) from
+HubSpot and qualifies them via SMS conversations on the TextUs platform. Inbound
+webhooks are verified and fanned out through EventBridge; the agent runs on
+Bedrock AgentCore and is driven off a DynamoDB stream.
 
 ## Architecture
 
-```
-HubSpot MQL webhook
-      │
-      ▼
-API Gateway ──► Lambda Authorizer (HMAC) ──► EventBridge
-                                                │
-                                                ├──► ingest_mql Lambda ──► DynamoDB LeadProfiles
-                                                │       │
-                                                │       └─ publishes lead.created event
-                                                │                │
-                                                │                ▼
-                                                │         enrich_lead Lambda ──► ZoomInfo API ──► DynamoDB
-                                                │
-                                                └──► ingest_sms Lambda ──► DynamoDB Messages/Sessions
-
-Agent (Bedrock/AgentCore/Strands)
-  └─ Tools defined inline in src/apps/agents/lead_qualification/tools.py
-     (send_message, schedule_message — both write directly to DynamoDB)
+```mermaid
+flowchart LR
+    HubSpot[HubSpot MQL] --> API
+    TextUs[TextUs SMS] --> API[API · FastAPI/Mangum<br/>/webhooks/* · HMAC]
+    API --> EB([EventBridge])
+    EB --> IngestMQL[ingest_mql] --> LeadProfiles[(LeadProfiles)]
+    IngestMQL -.->|lead.created| Enrich[enrich_lead] --> ZoomInfo[ZoomInfo]
+    EB --> IngestSMS[ingest_sms] --> Messages[(Messages<br/>+ Stream)]
+    Messages -.->|stream| Dispatch[dispatch_messages]
+    Dispatch -->|outbound| TextUsSend[TextUs send]
+    Dispatch -.->|inbound| Worker[agent_worker] --> Agent[AgentCore<br/>Strands · Haiku 4.5]
+    Agent -->|reply row| Messages
 ```
 
-## Repository Structure
+The canonical identity for a lead is its **E.164 phone number** (`lead_id`),
+shared across HubSpot and TextUs. Full current-state detail:
+**[docs/system-architecture.md](docs/system-architecture.md)**.
+
+## Repository structure
 
 ```
 textus-lead-qualification/
-├── terraform/                      # Infrastructure as Code (Terraform)
-│   ├── versions.tf                 # Terraform + provider version pins
-│   ├── variables.tf                # project_name, environment, region
-│   ├── foundation.tf               # KMS, S3, EventBridge bus
-│   ├── dynamodb.tf                 # 5 DynamoDB tables with GSIs/TTL/PITR
-│   ├── secrets.tf                  # Secrets Manager with placeholder values
-│   ├── lambda_packaging.tf         # archive_file data sources for 7 Lambdas
-│   ├── iam.tf                      # Lambda execution roles + scoped policies
-│   ├── ingestion.tf                # Ingest Lambdas, EventBridge rules, DLQs
-│   ├── api_gateway.tf              # REST API with direct EventBridge integration
-│   ├── integration.tf              # Tool Lambdas (enrich, context, writeback, sms)
-│   └── outputs.tf                  # API URL, event bus, secret ARN, Lambda ARNs
-├── src/apps/lambdas/               # Python Lambda handler code, grouped by domain
-│   ├── ingest/                     # webhook_gateway, ingest_mql, ingest_sms
-│   ├── messaging/                  # dispatch_messages, scheduler_poller, agent_worker
-│   └── enrichment/                 # enrich_lead
-├── tests/                          # Unit tests + sample event payloads
-├── docs/                           # Customer prerequisites, ADRs, etc.
-└── jira_stories_data_engineer.csv  # Sprint backlog
+├── src/
+│   ├── apps/
+│   │   ├── api/                     # FastAPI app (webhooks + /crm + /healthz), run on Lambda via Mangum
+│   │   ├── agents/lead_qualification/  # AgentCore entrypoint (agent.py), tools.py, in-process services
+│   │   └── lambdas/                 # ingest_mql, ingest_sms, enrich_lead, dispatch_messages,
+│   │   │                            #   agent_worker, scheduler_poller
+│   └── lib/                         # shared: schemas (pynamodb), events, secrets, time, enums
+├── tools/                           # developer tooling (see docs/dev-tooling.md)
+│   ├── webhook_sim/                 # sim_sms / sim_mql — fire signed webhooks at the live API
+│   ├── chat-cli/                    # live REPL chat with the deployed agent (DDB-stream capture)
+│   └── knowledge_base/              # scrape / strip / ingest the RAG corpus
+├── scripts/                         # shell build scripts (Terraform-pinned): build-{api-layer,shared-layer,image}.sh
+├── terraform/                       # module-based IaC (foundation, data, api, compute,
+│   │                                #   knowledge_base, agentcore_runtime, lambda_function)
+├── tests/                           # pytest suite + tests/events/ fixtures
+├── docs/                            # internal docs (architecture, ADRs, dev tooling), customer docs
+└── Makefile                         # deploy + dev tasks
 ```
 
 ## Prerequisites
 
-- **Terraform** `>= 1.6.0`
-- **AWS credentials** configured for the target account (via `aws configure` or SSO)
-- **Python 3.12** for local Lambda development
-- **Lambda Powertools layer** published in your target region (referenced via ARN; adjust `powertools_layer_version` variable if needed)
+- **uv** — Python 3.12 env/runner (`uv sync --all-groups` to install all groups).
+- **Terraform** `>= 1.6` and **AWS credentials** for the target account
+  (`us-east-1`; the deployed stack lives in account `448016109566`).
+- Docker is **not** required locally — the AgentCore image builds via CodeBuild.
 
 ## Deployment
 
-### 1. Initialize Terraform
+Uses the Makefile (wraps Terraform; `ENV=dev|prod`):
 
 ```bash
-cd terraform
-terraform init
+make plan                 # terraform plan
+make apply                # terraform apply (also rebuilds the agent image when agent code changes)
+make tail-logs FN=textus-lead-qual-ingest-sms
 ```
 
-### 2. Review the plan
+First-time / backend setup:
 
 ```bash
-terraform plan
+cd terraform && terraform init -reconfigure -backend-config=envs/dev.backend.hcl
 ```
 
-This should show ~50 resources to be created across 5 DynamoDB tables, 7 Lambda functions, 1 REST API, 3 EventBridge rules, and supporting IAM/KMS/S3 resources.
+### Populate secrets
 
-### 3. Apply
+After the first apply, the `textus-lead-qual/api-keys` secret holds placeholders.
+Populate real credentials (Terraform ignores subsequent `secret_string` changes):
 
 ```bash
-terraform apply
+aws secretsmanager put-secret-value --secret-id textus-lead-qual/api-keys --secret-string '{
+  "hubspot_api_key": "...",
+  "hubspot_webhook_secret": "...",
+  "textus_api_key": "...",
+  "textus_account_slug": "...",
+  "textus_webhook_secret": "...",
+  "agent_api_key": "...",
+  "zoominfo_username": "...",
+  "zoominfo_password": "..."
+}'
 ```
 
-### 4. Populate Secrets Manager
+### Register webhooks
 
-After apply, the `textus-lead-qual/api-keys` secret is created with PLACEHOLDER values. Populate with real credentials:
+From `terraform output`:
+- **HubSpot** → `hubspot_webhook_url`
+- **TextUs** → `textus_webhook_url` (enable inbound message + delivery events)
+
+The deployed endpoint is the single `/{proxy+}` REST API; webhook paths are
+`/webhooks/hubspot` and `/webhooks/textus`.
+
+## Development
 
 ```bash
-aws secretsmanager put-secret-value \
-  --secret-id textus-lead-qual/api-keys \
-  --secret-string '{
-    "hubspot_api_key": "...",
-    "hubspot_webhook_secret": "...",
-    "zoominfo_username": "...",
-    "zoominfo_password": "...",
-    "textus_api_key": "...",
-    "textus_webhook_secret": "..."
-  }'
+make test                              # uv run pytest (full suite)
+uv run python -m pytest -q             # equivalent; use `python -m pytest`, not bare pytest
 ```
 
-Terraform's `lifecycle { ignore_changes = [secret_string] }` ensures subsequent `terraform apply` runs won't overwrite these values.
-
-### 5. Register webhooks
-
-Use the outputs from `terraform output`:
-
-- **HubSpot**: Register `hubspot_webhook_url` in HubSpot app settings
-- **TextUs**: Register `textus_webhook_url` in TextUs Settings → Integrations → Add Webhook. Events to enable: `message.received`, `message.delivered`, `message.failed`, `contact.opted_out`, `contact.opted_in`
-
-### 6. Updating Lambda code
-
-When you modify handler code in `lambdas/`, redeploy with:
+Exercise the live pipeline locally (simulated webhooks, live agent chat) — see
+**[docs/dev-tooling.md](docs/dev-tooling.md)**:
 
 ```bash
-terraform apply
+echo 'SIM_PHONE=+1XXXXXXXXXX' >> .env   # a number you control (gitignored)
+make sim-sms "Hi, interested in TextUs"  # simulate an inbound SMS (sends a REAL reply SMS)
+make sim-mql                             # simulate a HubSpot MQL → lead profile
+make chat                                # live conversation with the agent
 ```
 
-The `archive_file` data sources re-zip each Lambda directory on every plan, and `source_code_hash` triggers Lambda function updates only when the code actually changes.
+## Documentation
 
-## State Management
-
-This configuration uses **local state** (`terraform.tfstate` in the `terraform/` directory, gitignored) for POC simplicity. To migrate to remote S3 backend for production, add a `backend "s3"` block to `versions.tf` and run `terraform init -migrate-state`.
-
-## Customer Documentation
-
-See [docs/customer-prerequisites-and-decisions.md](docs/customer-prerequisites-and-decisions.md) for the full list of items needed from TextUs before kickoff, plus API reference summaries for TextUs, HubSpot, and ZoomInfo.
+- [docs/system-architecture.md](docs/system-architecture.md) — current end-to-end architecture (Mermaid)
+- [docs/dev-tooling.md](docs/dev-tooling.md) — webhook simulators, chat-cli, KB pipeline
+- `JIRA_TICKETS.md` — open issues / follow-ups
+- `docs/internal/` (local only, gitignored) — ADR-001/002/003, delivery documentation, data-sources inventory, AgentCore notes
