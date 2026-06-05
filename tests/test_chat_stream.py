@@ -1,0 +1,55 @@
+"""Tests for chat-cli stream parsing/reading."""
+
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent.parent / "chat-cli"))
+
+LEAD = "+19282237633"
+
+
+def _rec(event_name, *, lead=LEAD, direction="outbound", body="hi",
+         status="sending", ts="2026-06-05T14:00:00.000000+0000", mid="m1"):
+    return {
+        "eventName": event_name,
+        "dynamodb": {"NewImage": {
+            "lead_id": {"S": lead},
+            "message_id": {"S": mid},
+            "direction": {"S": direction},
+            "body": {"S": body},
+            "status": {"S": status},
+            "timestamp": {"S": ts},
+        }},
+    }
+
+
+def test_parse_outbound_insert_is_new():
+    from stream_reader import _parse_outbound
+    ev = _parse_outbound(_rec("INSERT", body="Hi Jane!"), LEAD)
+    assert ev is not None
+    assert ev.is_new is True
+    assert ev.body == "Hi Jane!"
+    assert ev.message_id == "m1"
+    assert ev.status == "sending"
+
+
+def test_parse_outbound_modify_not_new():
+    from stream_reader import _parse_outbound
+    ev = _parse_outbound(_rec("MODIFY", status="delivered"), LEAD)
+    assert ev is not None and ev.is_new is False and ev.status == "delivered"
+
+
+def test_parse_outbound_ignores_inbound():
+    from stream_reader import _parse_outbound
+    assert _parse_outbound(_rec("INSERT", direction="inbound"), LEAD) is None
+
+
+def test_parse_outbound_ignores_other_lead():
+    from stream_reader import _parse_outbound
+    assert _parse_outbound(_rec("INSERT", lead="+10000000000"), LEAD) is None
+
+
+def test_parse_outbound_ignores_remove_and_no_image():
+    from stream_reader import _parse_outbound
+    assert _parse_outbound(_rec("REMOVE"), LEAD) is None
+    assert _parse_outbound({"eventName": "INSERT", "dynamodb": {}}, LEAD) is None
