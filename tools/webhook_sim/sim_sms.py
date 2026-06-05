@@ -14,34 +14,8 @@ Examples:
 """
 
 import argparse
-import secrets as _secrets
 
 import sim_common as C
-
-
-def build_body(phone: str, message: str) -> dict:
-    """TextUs inbound-SMS detail: lead_id is conversation.phoneNumber; direction
-    'in' normalizes to inbound so the agent responds."""
-    detail = C.load_detail("textus_sms_inbound.json")
-    now = C.now_z()
-
-    conv = detail["conversation"]
-    conv["phoneNumber"] = phone
-    conv["formattedPhoneNumber"] = phone
-    contact = conv.get("assignedContact") or {}
-    members = (contact.get("phones") or {}).get("members") or []
-    if members:
-        members[0]["phoneNumber"] = phone
-
-    detail["timestamp"] = now
-    msg = detail["message"]
-    msg["id"] = f"/messages/SIM-{_secrets.token_hex(6)}"
-    msg["direction"] = "in"
-    msg["status"] = "received"
-    msg["body"] = message
-    msg["displayTimestamp"] = now
-    msg["timelinePosition"] = now
-    return detail
 
 
 def main() -> int:
@@ -53,7 +27,7 @@ def main() -> int:
     C.require_e164(p, args.phone)
 
     secret = C.fetch_secret("textus_webhook_secret", args.secret_name, args.region)
-    body = build_body(args.phone, args.message)
+    body = C.build_textus_body(args.phone, args.message)
     return C.send_webhook(
         label="TEXTUS",
         url=f"{args.base_url}/webhooks/textus",

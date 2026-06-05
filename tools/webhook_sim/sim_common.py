@@ -12,6 +12,7 @@ import base64
 import hashlib
 import hmac
 import json
+import secrets as _secrets
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -35,6 +36,32 @@ def now_z() -> str:
 def load_detail(fixture_name: str) -> dict:
     """Return the inner `detail` object from a tests/events fixture."""
     return json.loads((FIXTURES / fixture_name).read_text())["detail"]
+
+
+def build_textus_body(phone: str, message: str) -> dict:
+    """TextUs inbound-SMS `detail` with the given phone as lead_id and a fresh
+    message id so each turn's [id, status] idempotency key is unique. direction
+    'in' normalizes to inbound so the agent responds."""
+    detail = load_detail("textus_sms_inbound.json")
+    now = now_z()
+
+    conv = detail["conversation"]
+    conv["phoneNumber"] = phone
+    conv["formattedPhoneNumber"] = phone
+    contact = conv.get("assignedContact") or {}
+    members = (contact.get("phones") or {}).get("members") or []
+    if members:
+        members[0]["phoneNumber"] = phone
+
+    detail["timestamp"] = now
+    msg = detail["message"]
+    msg["id"] = f"/messages/SIM-{_secrets.token_hex(6)}"
+    msg["direction"] = "in"
+    msg["status"] = "received"
+    msg["body"] = message
+    msg["displayTimestamp"] = now
+    msg["timelinePosition"] = now
+    return detail
 
 
 def fetch_secret(key: str, secret_name: str, region: str) -> str:
@@ -69,17 +96,19 @@ def require_e164(parser, phone: str) -> None:
 
 
 def send_webhook(*, label: str, url: str, header: str, body: dict, secret: str,
-                 signer, marker: str, dry_run: bool) -> int:
+                 signer, marker: str, dry_run: bool, quiet: bool = False) -> int:
     """Sign and POST one webhook. Serialize once and sign the exact bytes sent.
-    Returns a process exit code (0 = accepted)."""
+    Returns a process exit code (0 = accepted). quiet suppresses all stdout."""
     body_bytes = json.dumps(body, separators=(",", ":")).encode()
     sig = signer(body_bytes, secret)
 
-    print(f"\n=== {label} → {url} ===")
-    print(f"    {marker}")
-    print(f"    {header}: {sig}")
+    if not quiet:
+        print(f"\n=== {label} → {url} ===")
+        print(f"    {marker}")
+        print(f"    {header}: {sig}")
     if dry_run:
-        print(f"    [dry-run] body ({len(body_bytes)} bytes): {body_bytes.decode()}")
+        if not quiet:
+            print(f"    [dry-run] body ({len(body_bytes)} bytes): {body_bytes.decode()}")
         return 0
 
     resp = requests.post(
@@ -88,8 +117,10 @@ def send_webhook(*, label: str, url: str, header: str, body: dict, secret: str,
         headers={header: sig, "Content-Type": "application/json"},
         timeout=15,
     )
-    print(f"    HTTP {resp.status_code}: {resp.text}")
+    if not quiet:
+        print(f"    HTTP {resp.status_code}: {resp.text}")
     if resp.status_code != 200:
-        print("    !! expected 200 — webhook was not accepted", file=sys.stderr)
+        if not quiet:
+            print("    !! expected 200 — webhook was not accepted", file=sys.stderr)
         return 1
     return 0
