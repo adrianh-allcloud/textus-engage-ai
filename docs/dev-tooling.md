@@ -5,9 +5,17 @@ HubSpot/TextUs consoles. All live under `tools/`, grouped by domain:
 
 ```
 tools/
-  webhook_sim/   sim_common.py · sim_sms.py · sim_mql.py   # fire signed webhooks
-  chat-cli/      chat.py · stream_reader.py                # live chat with the agent
-  knowledge_base/  scrape_textus_docs.py · strip_images_and_related.py · ingest_kb.py
+├── webhook_sim/                  # fire signed webhooks at the live API
+│   ├── sim_common.py
+│   ├── sim_sms.py
+│   └── sim_mql.py
+├── chat-cli/                     # live REPL chat with the deployed agent
+│   ├── chat.py
+│   └── stream_reader.py
+└── knowledge_base/               # build the RAG corpus
+    ├── scrape_textus_docs.py
+    ├── strip_images_and_related.py
+    └── ingest_kb.py
 ```
 
 > ⚠️ These hit the **live deployed API** (AWS account `448016109566`, `us-east-1`).
