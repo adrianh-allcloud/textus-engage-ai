@@ -121,4 +121,3 @@ make chat                                # live conversation with the agent
 - [docs/decisions.md](docs/decisions.md) — architecture decisions (identity, idempotency, agent framework, KB chunking, …)
 - [docs/integrations.md](docs/integrations.md) — HubSpot / TextUs / ZoomInfo technical reference + secrets
 - [docs/dev-tooling.md](docs/dev-tooling.md) — webhook simulators, chat-cli, KB pipeline
-- `JIRA_TICKETS.md` — open issues / follow-ups

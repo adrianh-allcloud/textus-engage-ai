@@ -101,9 +101,6 @@ username/password (`zoominfo_username` / `zoominfo_password`) exchanged for a JW
   is **non-blocking** for the SMS flow — a lead with no email is skipped; auth or
   HTTP errors mark `failed` without halting qualification.
 
-> Status: ZoomInfo authentication is currently failing in the deployed
-> environment (HTTP 400) — see `JIRA_TICKETS.md`.
-
 ---
 
 ## Secrets
