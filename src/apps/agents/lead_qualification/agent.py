@@ -11,6 +11,7 @@ from lib.schemas.leads import Lead
 from lib.schemas.messages import Message
 from lib.time import now_iso
 
+from apps.agents.lead_qualification.services.lead_context import curate_enrichment
 from apps.agents.lead_qualification.tools import build_tools
 
 # Regional inference profile (not the `global.*` default) — global profiles
@@ -104,7 +105,44 @@ def _profile_blurb(lead_id: str) -> str:
         f"email: {lead.email or '?'}",
         f"status: {lead.status or '?'}",
     ]
+    parts.extend(_firmographic_lines(lead.enrichment_data))
     return "\n\nLead profile:\n  " + "\n  ".join(parts)
+
+
+def _firmographic_lines(enrichment_data) -> list[str]:
+    """Render the curated ZoomInfo firmographics as profile lines (skipped when
+    enrichment is absent or failed)."""
+    enrichment = curate_enrichment(enrichment_data)
+    lines: list[str] = []
+
+    company = enrichment.get("company") or {}
+    if company:
+        bits = []
+        if company.get("name"):
+            bits.append(company["name"])
+        if company.get("employee_count"):
+            bits.append(f"{company['employee_count']} employees")
+        rev = company.get("revenue_thousands_usd")
+        if rev:
+            bits.append(f"~${rev / 1000:.0f}M revenue" if rev >= 1000 else f"~${rev}K revenue")
+        if company.get("location"):
+            bits.append(company["location"])
+        if company.get("website"):
+            bits.append(company["website"])
+        lines.append("company: " + " · ".join(bits))
+
+    contact = enrichment.get("contact") or {}
+    if contact:
+        bits = []
+        if contact.get("job_title"):
+            bits.append(contact["job_title"])
+        level = contact.get("management_level")
+        if level:
+            bits.append("/".join(level) if isinstance(level, list) else str(level))
+        if bits:
+            lines.append("role: " + " · ".join(bits))
+
+    return lines
 
 
 @app.entrypoint

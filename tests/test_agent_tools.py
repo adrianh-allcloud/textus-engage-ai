@@ -307,3 +307,75 @@ def test_search_kb_missing_env_returns_error_string(aws_env, monkeypatch):
     tool = _get_kb_tool()
     result = tool(query="anything")
     assert "error" in result and "unavailable" in result
+
+
+# ---------------------------------------------------------------------------
+# Enrichment surfacing — the ZoomInfo firmographics must reach the agent
+# (curated, not the raw blob).
+# ---------------------------------------------------------------------------
+
+# Shape exactly as enrich_lead writes it (company-only match: person fields empty).
+_ENRICHMENT_BLOB = json.dumps({
+    "enrichment_source": "zoominfo",
+    "enriched_at": "2026-06-15T19:01:39+00:00",
+    "contact": {"jobTitle": "VP Engineering", "jobFunction": [], "managementLevel": ["VP-Level"]},
+    "company": {
+        "id": 405977961, "name": "AllCloud", "website": "www.allcloud.io",
+        "domainList": ["allcloud.io"], "revenue": 152330, "employeeCount": 625,
+        "city": "Denver", "state": "Colorado", "country": "United States", "ticker": "",
+    },
+})
+
+
+def _curate():
+    from apps.agents.lead_qualification.services.lead_context import curate_enrichment
+    return curate_enrichment
+
+
+def test_curate_enrichment_extracts_company_firmographics():
+    out = _curate()(_ENRICHMENT_BLOB)
+    assert out["company"]["name"] == "AllCloud"
+    assert out["company"]["employee_count"] == 625
+    assert out["company"]["revenue_thousands_usd"] == 152330
+    assert out["company"]["location"] == "Denver, Colorado, United States"
+
+
+def test_curate_enrichment_extracts_contact_role_and_drops_empties():
+    out = _curate()(_ENRICHMENT_BLOB)
+    assert out["contact"]["job_title"] == "VP Engineering"
+    assert out["contact"]["management_level"] == ["VP-Level"]
+    assert "job_function" not in out["contact"]  # empty list dropped
+
+
+def test_curate_enrichment_empty_for_missing_unparseable_or_failed():
+    curate = _curate()
+    assert curate(None) == {}
+    assert curate("") == {}
+    assert curate("not json") == {}
+    assert curate(json.dumps({"error": "ZoomInfo auth failed"})) == {}
+
+
+def _seed_enriched_lead(aws_env, lead_id):
+    aws_env["lead_profiles"].put_item(Item={
+        "lead_id": lead_id,
+        "first_name": "Sam",
+        "status": "MQL",
+        "updated_at": "2026-01-01T00:00:00.000000+0000",
+        "enrichment_data": _ENRICHMENT_BLOB,
+    })
+
+
+def test_get_lead_context_surfaces_curated_enrichment(aws_env):
+    _seed_enriched_lead(aws_env, "+15551112222")
+    tools = _build_http_tools(lead_id="+15551112222")
+    data = json.loads(tools["get_lead_context"]())
+    assert data["profile"]["enrichment"]["company"]["name"] == "AllCloud"
+    assert data["profile"]["enrichment"]["company"]["employee_count"] == 625
+
+
+def test_profile_blurb_mentions_firmographics(aws_env):
+    from apps.agents.lead_qualification import agent
+    _seed_enriched_lead(aws_env, "+15553334444")
+    blurb = agent._profile_blurb("+15553334444")
+    assert "AllCloud" in blurb
+    assert "625" in blurb
