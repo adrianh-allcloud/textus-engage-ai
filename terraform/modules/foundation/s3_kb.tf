@@ -1,7 +1,3 @@
-###############################################################################
-# S3 Bucket for Knowledge Base documents and FAQ content
-###############################################################################
-
 data "aws_caller_identity" "current" {}
 
 resource "aws_s3_bucket" "knowledge_base" {

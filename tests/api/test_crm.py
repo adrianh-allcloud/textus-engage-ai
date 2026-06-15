@@ -1,9 +1,4 @@
-"""Tests for the CRM (HubSpot) route at /crm/update-hubspot.
-
-There is no /tools collection anymore: the lead-context read moved in-process to
-the agent, SMS sending is isolated to the dispatch lambda, and the remaining
-HubSpot write was renamed off /tools. `test_no_tools_collection` guards that.
-"""
+"""Tests for the CRM (HubSpot) route at /crm/update-hubspot."""
 
 API_KEY_HEADER = {"X-API-Key": "test_agent_key_123"}
 
@@ -13,7 +8,6 @@ def test_crm_route_rejects_missing_api_key(client):
         "/crm/update-hubspot",
         json={"hubspot_vid": "VID-123", "properties": {}},
     )
-    # FastAPI's Header(...) returns 422 if header is missing
     assert resp.status_code in (401, 422)
 
 
@@ -55,8 +49,7 @@ def test_update_hubspot_calls_service(client, aws_env):
 
 
 def test_no_tools_collection(client, aws_env):
-    """The whole /tools/* collection is gone — reads are in-process, SMS is
-    dispatch-owned, and the HubSpot write moved to /crm."""
+    """The /tools/* collection is gone (404)."""
     assert client.get("/tools/lead-context", params={"lead_id": "+15551234567"},
                       headers=API_KEY_HEADER).status_code == 404
     assert client.post("/tools/send-sms", json={"lead_id": "+1", "body": "x"},

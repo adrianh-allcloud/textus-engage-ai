@@ -1,17 +1,5 @@
 #!/usr/bin/env python3
-"""Upload the TextUs KB docs to S3 and run a Bedrock ingestion job.
-
-Run after `terraform apply` and whenever docs in docs/textus/rag/ change.
-
-Usage:
-  python3 tools/knowledge_base/ingest_kb.py \
-      --bucket <kb-bucket-name> \
-      --kb-id <knowledge-base-id> \
-      --data-source-id <data-source-id> \
-      [--docs-dir docs/textus/rag] [--prefix textus-docs/] [--region us-east-1]
-
-The bucket / kb-id / data-source-id come from `terraform output`.
-"""
+"""Upload the TextUs KB docs to S3 and run a Bedrock ingestion job."""
 
 import argparse
 import time

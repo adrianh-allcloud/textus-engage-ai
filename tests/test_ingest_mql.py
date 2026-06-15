@@ -1,13 +1,4 @@
-"""
-Tests for ingest_mql Lambda handler.
-
-Exercises the phone-as-canonical lead_id behavior (ADR-001 Decision 1),
-UTM parsing coverage, DynamoDB writes, and EventBridge publishing.
-
-Idempotency dedup is verified via replay against a moto-backed
-Powertools persistence table — a second invocation with the same
-HubSpot vid must NOT write a second LeadProfiles record.
-"""
+"""Tests for ingest_mql Lambda handler."""
 
 import json
 
@@ -74,7 +65,6 @@ class TestHappyPath:
         )["Item"]
 
         assert item["hubspot_vid"] == "12345"
-        # The vid must NOT be the lead_id
         assert item["lead_id"] != "12345"
 
     def test_all_five_utms_captured(self, ingest_mql, aws_env, hubspot_mql_event):
@@ -139,11 +129,7 @@ class TestErrorHandling:
     def test_missing_vid_still_succeeds_with_empty_hubspot_vid(
         self, ingest_mql, aws_env, hubspot_mql_event
     ):
-        """
-        If HubSpot ever drops vid/objectId/id from the payload, we still want
-        the lead captured (phone is what matters). hubspot_vid stores '' in
-        that case.
-        """
+        """Missing vid/objectId/id still captures the lead; hubspot_vid stores ''."""
         del hubspot_mql_event["detail"]["vid"]
         del hubspot_mql_event["detail"]["objectId"]
 
@@ -165,8 +151,7 @@ class TestHubspotVidFallback:
     def test_objectid_used_when_vid_missing(
         self, ingest_mql, aws_env, hubspot_mql_event
     ):
-        del hubspot_mql_event["detail"]["vid"]
-        # objectId is still 12345 in the fixture
+        del hubspot_mql_event["detail"]["vid"]  # objectId still 12345 in fixture
         ingest_mql.handler(hubspot_mql_event, _Ctx())
 
         item = aws_env["lead_profiles"].get_item(
@@ -193,39 +178,30 @@ class TestHubspotVidFallback:
 
 
 class TestIdempotency:
-    """
-    Same HubSpot vid → exactly one DynamoDB write, regardless of how many
-    times EventBridge retries.
-    """
+    """Same HubSpot vid → exactly one DynamoDB write, even on retry."""
 
     def test_duplicate_vid_only_writes_once(
         self, ingest_mql, aws_env, hubspot_mql_event
     ):
-        # First invocation
         ingest_mql.handler(hubspot_mql_event, _Ctx())
 
-        # Tamper with the raw payload so we can detect whether the handler
-        # body ran again (if it did, the record would be rewritten with the
-        # new raw_hubspot_payload content).
+        # Tampered value would appear if the handler body re-ran.
         hubspot_mql_event["detail"]["properties"]["company"]["value"] = "SHOULD-NOT-APPEAR"
 
-        # Second invocation with same vid — should be short-circuited
         ingest_mql.handler(hubspot_mql_event, _Ctx())
 
         item = aws_env["lead_profiles"].get_item(
             Key={"lead_id": "+13035551234"}
         )["Item"]
-        # Handler body did not re-run; company name is the original
         assert item["company"] == "Acme Corp"
 
     def test_different_vids_both_write(
         self, ingest_mql, aws_env, hubspot_mql_event
     ):
-        """Two different vids → two lead records. Idempotency is keyed on vid only."""
-        # First lead
+        """Two different vids → two lead records (idempotency keyed on vid only)."""
         ingest_mql.handler(hubspot_mql_event, _Ctx())
 
-        # Second lead — different vid and different phone
+        # Second lead — different vid and phone
         hubspot_mql_event["detail"]["vid"] = 67890
         hubspot_mql_event["detail"]["objectId"] = 67890
         hubspot_mql_event["detail"]["properties"]["phone"]["value"] = "+14155550000"
@@ -248,10 +224,7 @@ class TestEventPublishing:
     def test_runtime_error_when_put_events_fails(
         self, ingest_mql, aws_env, hubspot_mql_event, monkeypatch
     ):
-        """
-        Simulate EventBridge rejecting the entry by monkeypatching the client
-        to return a non-zero FailedEntryCount. The handler must raise.
-        """
+        """Non-zero FailedEntryCount from EventBridge must raise."""
         import lib.events
 
         def fake_put_events(**kwargs):

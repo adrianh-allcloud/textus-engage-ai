@@ -1,13 +1,4 @@
-"""Produce RAG-ready markdown from scraped TextUs docs.
-
-Reads docs/textus/raw/*.md, strips images and the trailing "Related Articles"
-link block, and writes the cleaned copies to docs/textus/rag/*.md.
-
-Usage (from project root):
-    uv run python tools/knowledge_base/strip_images_and_related.py
-
-Pairs with scrape_textus_docs.py, which produces raw/.
-"""
+"""Produce RAG-ready markdown from scraped TextUs docs (raw/ → rag/)."""
 
 import re
 from pathlib import Path
@@ -15,10 +6,9 @@ from pathlib import Path
 RAW = Path("docs/textus/raw")
 RAG = Path("docs/textus/rag")
 
-# Order matters: linked-image wrapper [![alt](img)](href) before bare ![alt](img).
+# Linked-image wrapper must be stripped before bare images.
 LINKED_IMAGE = re.compile(r"\[\s*!\[[^\]]*\]\([^)]*\)\s*\]\([^)]*\)")
 BARE_IMAGE = re.compile(r"!\[[^\]]*\]\([^)]*\)")
-# Trailing "---\n\nRelated Articles ..." block through end of file.
 RELATED_TAIL = re.compile(r"\n-{3,}\s*\nRelated Articles\b.*\Z", re.DOTALL)
 EXTRA_BLANK = re.compile(r"\n{3,}")
 TRAILING_SPACE = re.compile(r"[ \t]+$", re.MULTILINE)

@@ -51,6 +51,5 @@ class HubspotService:
         if resp.status == 404:
             raise UpstreamNotFound(hubspot_vid)
         if 400 <= resp.status < 500:
-            # 4xx non-404 (e.g., 400 invalid property, 422 validation error)
             raise UpstreamRejected(f"hubspot HTTP {resp.status}")
         raise UpstreamServerError(f"hubspot HTTP {resp.status}")

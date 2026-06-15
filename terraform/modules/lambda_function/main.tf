@@ -1,12 +1,4 @@
-###############################################################################
-# Lambda function module
-#
-# Creates: function + execution IAM role + 2 managed policy attachments
-# (basic exec + X-Ray) + optional inline policy + CloudWatch log group +
-# source archive_file. Caller wires triggers (API Gateway, EventBridge,
-# etc.) at their root; this module is intentionally trigger-agnostic.
-###############################################################################
-
+# Lambda function module — trigger-agnostic; caller wires triggers at their root.
 data "aws_iam_policy_document" "assume_role" {
   statement {
     effect  = "Allow"

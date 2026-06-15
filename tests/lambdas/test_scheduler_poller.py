@@ -1,9 +1,4 @@
-"""Unit tests for the scheduler_poller handler.
-
-After the pynamodb migration, the handler no longer exposes a `ddb` mock
-handle. Tests use moto to back DynamoDB so pynamodb operates against a
-real (mocked) table.
-"""
+"""Unit tests for the scheduler_poller handler (moto-backed DynamoDB)."""
 
 import os
 from datetime import datetime, timedelta, timezone
@@ -99,27 +94,20 @@ def test_flips_scheduled_rows_to_sending():
     result = handler.handler({}, MagicMock())
 
     assert result == {"flipped": 2}
-    # Verify status was actually updated
     item1 = table.get_item(Key={"lead_id": "+1", "message_id": "t1"})["Item"]
     assert item1["status"] == "sending"
 
 
 @mock_aws
 def test_conditional_check_failure_counts_as_skipped():
-    """Row's status moved (race) — conditional update fails, count as skipped.
-
-    We simulate the race by pre-flipping one row to 'sending' so the
-    condition (status == 'scheduled') fails on update.
-    """
+    """Race: row's status moved before conditional update, counted as skipped."""
     table = _create_messages_table()
-    # Row appears in the GSI (status=scheduled) but will be updated to
-    # 'sending' before the handler's conditional update fires.
     table.put_item(Item={
         "lead_id": "+1", "message_id": "t1",
         "status": "scheduled", "timestamp": _past_ts(),
         "direction": "outbound", "body": "hi",
     })
-    # Now flip the status to simulate a race
+    # Flip status to simulate a race
     table.update_item(
         Key={"lead_id": "+1", "message_id": "t1"},
         UpdateExpression="SET #s = :s",
@@ -130,9 +118,6 @@ def test_conditional_check_failure_counts_as_skipped():
     from apps.lambdas.scheduler_poller import handler
     result = handler.handler({}, MagicMock())
 
-    # The GSI may not have propagated the update (moto GSI is consistent),
-    # so the query might return 0 rows OR return the row and the conditional
-    # update fails. Either way flipped=0.
     assert result["flipped"] == 0
 
 

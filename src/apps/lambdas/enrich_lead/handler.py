@@ -18,10 +18,7 @@ SECRETS_NAME = os.environ["SECRETS_NAME"]
 
 ZOOMINFO_BASE_URL = os.environ.get("ZOOMINFO_BASE_URL", "https://api.zoominfo.com")
 
-# Contact Enrich output fields. ZoomInfo 400s the WHOLE request if any field is
-# disallowed on the account's tier, so only request permitted fields. (This
-# account disallows linkedInUrl.) companyId/companyName come back nested under
-# the record's "company" object rather than as top-level fields.
+# Contact Enrich output fields (account-tier permitted only; see docs/implementation-notes.md).
 CONTACT_OUTPUT_FIELDS = [
     "firstName", "lastName", "email", "phone", "mobilePhone",
     "jobTitle", "jobFunction", "managementLevel",
@@ -29,8 +26,7 @@ CONTACT_OUTPUT_FIELDS = [
     "city", "state", "country",
 ]
 
-# Company Enrich output fields. (This account disallows industry, subIndustry,
-# founded — requesting them 400s the request.)
+# Company Enrich output fields (account-tier permitted only).
 COMPANY_OUTPUT_FIELDS = [
     "id", "name", "website", "domainList",
     "revenue", "employeeCount",
@@ -40,14 +36,11 @@ COMPANY_OUTPUT_FIELDS = [
 
 http = urllib3.PoolManager(retries=urllib3.util.Retry(total=2, backoff_factor=0.5))
 
-# JWT token cache — reused across warm invocations, refresh at 55 min
+# JWT token cache, refreshed at 55 min.
 _jwt_cache = {"token": None, "expires_at": 0}
 JWT_REFRESH_SECONDS = 55 * 60
 
-# ZoomInfo PKI auth: the client signs a short-lived RS256 JWT with its private
-# key and presents it as a bearer to /authenticate, which returns the access
-# JWT. (The account is provisioned for PKI — client_id + private_key — not for
-# username/password basic auth.)
+# ZoomInfo PKI auth: self-signed RS256 client JWT exchanged for an access JWT.
 ZOOMINFO_AUTH_AUDIENCE = "enterprise_api"
 ZOOMINFO_AUTH_ISSUER = "api-client@zoominfo.com"
 CLIENT_JWT_TTL_SECONDS = 5 * 60
@@ -67,7 +60,6 @@ def handler(event, context):
 
     logger.info("Enriching lead", extra={"lead_id": lead_id})
 
-    # Fetch lead profile to get enrichment inputs
     try:
         lead = Lead.get(lead_id)
     except Lead.DoesNotExist:
@@ -89,11 +81,9 @@ def handler(event, context):
             private_key=secrets.get("zoominfo_private_key", ""),
         )
 
-        # Step 1: Contact Enrich — match by email
         contact_data = _contact_enrich(email, jwt_token)
 
-        # Step 2: Company Enrich — companyId is nested in the contact record's
-        # "company" object (no top-level companyId is returned).
+        # Company Enrich — companyId is nested in the contact's "company" object.
         company_data = {}
         company_id = _company_id_from_contact(contact_data)
         if company_id:
@@ -179,11 +169,7 @@ def _get_jwt_token(username: str, client_id: str, private_key: str) -> str:
 
 
 def _first_match(payload: dict) -> dict:
-    """Extract the first matched record from a ZoomInfo enrich response.
-
-    Shape: {"data": {"result": [{"data": [{<record>}], "matchStatus": ...}]}}.
-    Returns {} when there is no match.
-    """
+    """Extract the first matched record from a ZoomInfo enrich response ({} if none)."""
     result = (payload.get("data") or {}).get("result") or []
     if not result:
         return {}

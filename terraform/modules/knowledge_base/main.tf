@@ -6,9 +6,7 @@ locals {
   embed_model_arn = "arn:aws:bedrock:${var.region}::foundation-model/amazon.titan-embed-text-v2:0"
 }
 
-#############################################
 # AOSS security policies + collection
-#############################################
 
 resource "aws_opensearchserverless_security_policy" "encryption" {
   name = "${var.collection_name}-enc"
@@ -41,9 +39,7 @@ resource "aws_opensearchserverless_collection" "this" {
   ]
 }
 
-#############################################
 # KB service IAM role
-#############################################
 
 resource "aws_iam_role" "kb" {
   name = "${var.name}-kb-role"
@@ -92,17 +88,11 @@ resource "aws_iam_role_policy" "kb" {
   })
 }
 
-#############################################
 # AOSS data-access policy (KB role + deploy principal)
-#############################################
-
 resource "aws_opensearchserverless_access_policy" "data" {
   name = "${var.collection_name}-data"
   type = "data"
-  # Use explicit permission names, not "aoss:*": AOSS stores the wildcard but
-  # its data-plane authorizer does not expand it for actions like CreateIndex,
-  # which yields 403 Forbidden on index creation. These are also exactly the
-  # permissions Bedrock KB ingestion needs (read/write/describe documents).
+  # Explicit permissions, not "aoss:*": the data-plane authorizer doesn't expand the wildcard (403 on CreateIndex).
   policy = jsonencode([{
     Rules = [
       {
@@ -132,9 +122,7 @@ resource "aws_opensearchserverless_access_policy" "data" {
   }])
 }
 
-#############################################
 # Vector index (provider can't create it)
-#############################################
 
 resource "time_sleep" "wait_access_policy" {
   depends_on      = [aws_opensearchserverless_access_policy.data]
@@ -154,9 +142,7 @@ resource "null_resource" "create_index" {
   depends_on = [time_sleep.wait_access_policy]
 }
 
-#############################################
 # Bedrock Knowledge Base + S3 data source
-#############################################
 
 resource "aws_bedrockagent_knowledge_base" "this" {
   name     = var.name
@@ -197,12 +183,7 @@ resource "aws_bedrockagent_data_source" "textus_docs" {
     }
   }
 
-  # Hierarchical chunking: embed precise child chunks for matching, but return
-  # the whole article (parent) as context. TextUs docs top out at ~2k tokens, so
-  # a 4096-token parent holds every blog whole (one parent per doc) while 512-token
-  # children keep short articles coherent yet split the longer ones for precision.
-  # Titan Text Embeddings v2 caps embedded (child) chunks at 8192 tokens; parents
-  # aren't embedded so they're only bound by the metadata-size limit (~8k combined).
+  # Hierarchical chunking: embed child chunks for matching, return the parent article as context.
   vector_ingestion_configuration {
     chunking_configuration {
       chunking_strategy = "HIERARCHICAL"

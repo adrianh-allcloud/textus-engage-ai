@@ -24,9 +24,9 @@ settings = Settings()
 
 
 class Secrets(BaseModel):
-    """Validated contents of the api_keys secret. Every field is required; missing key → ValidationError on first fetch."""
+    """Validated contents of the api_keys secret; every field is required."""
 
-    model_config = {"extra": "ignore"}  # tolerate extra keys (e.g., zoominfo creds used elsewhere)
+    model_config = {"extra": "ignore"}
 
     hubspot_api_key: str = Field(..., min_length=1)
     textus_api_key: str = Field(..., min_length=1)
@@ -38,5 +38,5 @@ class Secrets(BaseModel):
 
 @lru_cache(maxsize=1)
 def get_secrets() -> Secrets:
-    """Note: STRONGER cache than lib.secrets' 5-min TTL — held for container lifetime. Tests must call get_secrets.cache_clear()."""
+    """Cached for container lifetime; tests must call get_secrets.cache_clear()."""
     return Secrets.model_validate(get_secret_json(settings.secrets_name))

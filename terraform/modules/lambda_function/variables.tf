@@ -57,7 +57,7 @@ variable "tracing_mode" {
 }
 
 variable "inline_policy_json" {
-  description = "Inline IAM policy (JSON string) for function-specific permissions. Required because Terraform cannot evaluate count() on a data-source attribute at plan time. Basic execution and X-Ray are attached automatically as managed policies; pass an empty document with no statements if no extra permissions are needed."
+  description = "Inline IAM policy (JSON string) for function-specific permissions; pass an empty policy document if none. Basic execution and X-Ray are attached automatically."
   type        = string
 }
 
@@ -68,7 +68,7 @@ variable "log_retention_days" {
 }
 
 variable "archive_excludes" {
-  description = "Glob patterns excluded from the source archive (archive provider >= 2.7 supports ** / * globs). The __pycache__/*.pyc excludes keep source_code_hash deterministic: Python writes bytecode into the source tree on import (e.g. when the test suite runs), which would otherwise change the hash and trigger a spurious redeploy of every lambda."
+  description = "Glob patterns excluded from the source archive. The __pycache__/*.pyc excludes keep source_code_hash deterministic (bytecode in the source tree would otherwise trigger spurious redeploys)."
   type        = list(string)
   default     = ["requirements.txt", "**/__pycache__/**", "**/*.pyc"]
 }

@@ -25,9 +25,7 @@ logger = logging.getLogger(__name__)
 
 _API_BASE_URL = os.environ.get("API_BASE_URL", "")
 
-# In-process cache of the agent_api_key. AgentCore containers may run for hours;
-# without this we'd hit Secrets Manager on every tool call (Pylance flagged this
-# as a real cost+latency issue). 5-minute TTL matches lib.secrets' Powertools cache.
+# 5-min in-process cache (see docs/implementation-notes.md).
 _API_KEY_TTL_SECONDS = 300
 _api_key_cache: dict = {"value": None, "fetched_at": 0.0}
 
@@ -78,9 +76,7 @@ def search_knowledge_base(query: str) -> str:
             retrievalConfiguration={"vectorSearchConfiguration": {"numberOfResults": 3}},
         )
     except Exception:
-        # Log the real cause server-side for CloudWatch root-cause analysis, but
-        # don't echo the exception back to the LLM — it can carry request IDs /
-        # internal detail that would land in logs verbatim via the tool result.
+        # Log server-side; never echo the exception to the LLM (see docs/implementation-notes.md).
         logger.exception("knowledge base retrieve failed (query=%r)", query)
         return "error: knowledge lookup unavailable"
 

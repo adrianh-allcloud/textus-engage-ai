@@ -1,10 +1,6 @@
 #!/usr/bin/env python3
 """Simulate a signed inbound TextUs SMS webhook against the deployed API.
 
-Builds the body from tests/events/textus_sms_inbound.json, substitutes the target
-phone, randomizes message.id so the [id, status] idempotency key is fresh each run,
-HMAC-signs the exact bytes, and POSTs to /webhooks/textus.
-
 WARNING: against the live endpoint this flows all the way through the agent and
 dispatch-messages sends a REAL outbound SMS to --phone.
 

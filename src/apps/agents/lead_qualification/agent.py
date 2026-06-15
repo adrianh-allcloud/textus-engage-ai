@@ -14,17 +14,10 @@ from lib.time import now_iso
 from apps.agents.lead_qualification.services.lead_context import curate_enrichment
 from apps.agents.lead_qualification.tools import build_tools
 
-# Regional inference profile (not the `global.*` default) — global profiles
-# don't expose CountTokens, which Strands calls before every turn for
-# context-window accounting. Haiku also fits SMS latency/cost better than
-# Sonnet for short conversational turns.
+# Regional inference profile (not global.*) + extended thinking; see docs/implementation-notes.md.
 MODEL_ID = "us.anthropic.claude-haiku-4-5-20251001-v1:0"
-
-# Extended thinking keeps the model's planning out of the visible text block:
-# reasoning goes to a `reasoningContent` block, the SMS goes to the `text` block
-# (see _extract_reply_text). max_tokens must exceed the thinking budget.
 THINKING_BUDGET_TOKENS = 1024
-MAX_TOKENS = 2048
+MAX_TOKENS = 2048  # must exceed the thinking budget
 
 app = BedrockAgentCoreApp()
 
@@ -63,12 +56,7 @@ context. The latest message in the conversation is the one you must respond to.
 
 
 def _extract_reply_text(result) -> str:
-    """Return the assistant's final SMS text, skipping reasoning/other blocks.
-
-    With extended thinking enabled the final message content is
-    [reasoningContent, text]; the reasoning block must never reach the lead, so
-    we return the first block that actually carries a `text` key.
-    """
+    """Return the final `text` block (skips the extended-thinking reasoningContent block)."""
     message = getattr(result, "message", None)
     if not message:
         return ""
@@ -110,8 +98,7 @@ def _profile_blurb(lead_id: str) -> str:
 
 
 def _firmographic_lines(enrichment_data) -> list[str]:
-    """Render the curated ZoomInfo firmographics as profile lines (skipped when
-    enrichment is absent or failed)."""
+    """Render curated ZoomInfo firmographics as profile lines (empty when none/failed)."""
     enrichment = curate_enrichment(enrichment_data)
     lines: list[str] = []
 

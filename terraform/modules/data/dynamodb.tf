@@ -1,18 +1,6 @@
-###############################################################################
 # DynamoDB tables
-#
-# 1. LeadProfiles   — PK=lead_id  | GSI: status-index (status + updated_at)
-# 2. Messages       — PK=lead_id, SK=timestamp
-# 3. Sessions       — PK=session_id | GSI: lead-index (lead_id) | TTL=ttl
-# 4. DecisionLogs   — PK=lead_id, SK=timestamp | PITR enabled
-# 5. Idempotency    — PK=id | TTL=expiration (used by Lambda Powertools)
-###############################################################################
 
-# --- 1. LeadProfiles ---
-#
-# Primary key is lead_id (phone number in E.164 format, per ADR-001 Decision 1).
-# HubSpot Contact ID (vid) is stored as a separate field for cross-reference.
-# GSI status-index: query leads by qualification status (MQL, SQL, SAL).
+# LeadProfiles — PK=lead_id (phone in E.164). GSI status-index queries by qualification status.
 resource "aws_dynamodb_table" "lead_profiles" {
   name         = "${var.project_name}-lead-profiles"
   billing_mode = "PAY_PER_REQUEST"
@@ -54,13 +42,8 @@ resource "aws_dynamodb_table" "lead_profiles" {
   }
 }
 
-# --- 2. Messages ---
-#
-# PK is (lead_id, message_id) — `message_id` is an opaque UUID4 generated
-# at row creation, distinct from `textus_message_id` (TextUs's external
-# id). The range key is stable across attribute updates. The mutable
-# "event time" lives in `timestamp` (sort key of the lead-timestamp-index
-# GSI), which the dispatcher overwrites at send time for outbound rows.
+# Messages — PK=(lead_id, message_id); message_id is an opaque UUID4, distinct
+# from textus_message_id. Mutable event time lives in `timestamp` (GSI sort key).
 resource "aws_dynamodb_table" "messages" {
   name         = "${var.project_name}-messages"
   billing_mode = "PAY_PER_REQUEST"
@@ -95,8 +78,7 @@ resource "aws_dynamodb_table" "messages" {
     type = "S"
   }
 
-  # Time-ordered conversation view for the agent.
-  # `timestamp` is mutable; GSI sort-key updates re-sort the entry.
+  # Time-ordered conversation view (`timestamp` mutable; sort-key updates re-sort).
   global_secondary_index {
     name            = "lead-timestamp-index"
     projection_type = "ALL"
@@ -112,10 +94,7 @@ resource "aws_dynamodb_table" "messages" {
     }
   }
 
-  # Scheduler-poller queue: rows currently scheduled, sorted by their
-  # planned-send time (which lives in `timestamp` for status=scheduled).
-  # The dispatcher updates status + timestamp atomically when sending,
-  # so the row leaves this index's (scheduled, *) partition cleanly.
+  # Scheduler-poller queue: scheduled rows sorted by planned-send time (in `timestamp`).
   global_secondary_index {
     name            = "scheduled-send-index"
     projection_type = "KEYS_ONLY"
@@ -131,9 +110,7 @@ resource "aws_dynamodb_table" "messages" {
     }
   }
 
-  # Lookup by TextUs message id — used by ingest_sms to reconcile delivery
-  # webhooks back to the originating outbound row written by the dispatcher.
-  # Sparse index: only rows with textus_message_id set appear here.
+  # Lookup by TextUs message id (sparse) — ingest_sms reconciles delivery webhooks.
   global_secondary_index {
     name            = "textus-message-id-index"
     projection_type = "KEYS_ONLY"

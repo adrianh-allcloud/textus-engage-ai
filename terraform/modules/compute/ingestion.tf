@@ -1,19 +1,7 @@
-###############################################################################
-# Ingestion layer
-#
-# Flow:
-#   Webhook (HubSpot/TextUs) → API Gateway → api Lambda (FastAPI)
-#     → EventBridge custom bus
-#       → ingest_mql / ingest_sms Lambdas (via EventBridge rules)
-#
-# DLQs:
-#   - mql_dlq, sms_dlq receive both EventBridge target failures AND Lambda
-#     async invoke failures (one DLQ per lambda, two failure modes).
-###############################################################################
+# Ingestion layer — EventBridge rules fan webhook events to ingest_mql / ingest_sms.
+# Each DLQ catches both EventBridge target failures and Lambda async-invoke failures.
 
-#############################################
 # DLQs
-#############################################
 
 resource "aws_sqs_queue" "mql_dlq" {
   name                      = "${var.project_name}-mql-dlq"
@@ -71,9 +59,7 @@ resource "aws_sqs_queue_policy" "sms_dlq" {
   policy    = data.aws_iam_policy_document.sms_dlq_access.json
 }
 
-#############################################
 # ingest_mql lambda + EventBridge rule
-#############################################
 
 data "aws_iam_policy_document" "ingest_mql" {
   statement {
@@ -174,9 +160,7 @@ resource "aws_lambda_function_event_invoke_config" "ingest_mql" {
   }
 }
 
-#############################################
 # ingest_sms lambda + EventBridge rule
-#############################################
 
 data "aws_iam_policy_document" "ingest_sms" {
   statement {

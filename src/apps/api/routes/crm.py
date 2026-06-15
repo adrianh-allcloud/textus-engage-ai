@@ -1,11 +1,4 @@
-"""CRM (HubSpot) integration route.
-
-Not an agent-"tools" collection — that grouping is gone. The lead-context read
-moved in-process to the agent and SMS sending is isolated to the dispatch lambda,
-so the only thing the API still does for the agent is the HubSpot write. It lives
-here because the API is the credential boundary: the agent container never holds
-HubSpot keys — it POSTs here, and this Lambda makes the upstream call.
-"""
+"""CRM (HubSpot) integration route — the API is the credential boundary for HubSpot writes (see docs/implementation-notes.md)."""
 
 from typing import Annotated
 

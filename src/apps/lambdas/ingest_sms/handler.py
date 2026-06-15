@@ -27,11 +27,7 @@ persistence_layer = DynamoDBPersistenceLayer(table_name=IDEMPOTENCY_TABLE)
 
 SESSION_TTL_HOURS = 24
 
-# Real TextUs webhooks send `direction` as "in" / "out" (verified live
-# 2026-04-24 via end-to-end round-trip). The API documentation and older
-# test fixtures use "incoming" / "outgoing" — both forms get normalized to
-# "inbound" / "outbound" so the agent sees one canonical value regardless
-# of which form TextUs sends.
+# Normalize TextUs direction variants to canonical inbound/outbound.
 _DIRECTION_MAP = {
     "in":        "inbound",
     "incoming":  "inbound",
@@ -39,10 +35,7 @@ _DIRECTION_MAP = {
     "outgoing":  "outbound",
 }
 
-# Hash on (message_id, message_status) so each state transition for an outbound
-# message — queued → sent → delivered — is processed once, while genuine
-# duplicate retries of the same (id, status) pair are deduped. TextUs retries
-# webhooks for 12 hours on 504 errors; use 24h TTL to cover it.
+# Hash on (message_id, status) so each state transition is processed once; 24h TTL (see docs/implementation-notes.md).
 idempotency_config = IdempotencyConfig(
     event_key_jmespath='[detail.message."id", detail.message.status]',
     expires_after_seconds=86400,
@@ -61,8 +54,6 @@ def handler(event, context):
 
     now = now_iso()
 
-    # Extract SMS data from TextUs webhook payload (JSON-LD format)
-    # Docs: https://apidocs.next.textus.com/overview/webhooks/webhooks-overview/
     action = detail.get("action", "")
     message = detail.get("message", {})
     conversation = detail.get("conversation", {})
@@ -73,11 +64,9 @@ def handler(event, context):
     message_status = message.get("status", "")
     display_timestamp = message.get("displayTimestamp", "")
 
-    # Conversation details
     conversation_slug = conversation.get("slug", "")
     lead_phone = conversation.get("phoneNumber", "")
 
-    # Contact info from assigned contact (if available)
     assigned_contact = conversation.get("assignedContact", {})
     contact_name = assigned_contact.get("name", "")
     contact_id = assigned_contact.get("id", "")
@@ -89,12 +78,7 @@ def handler(event, context):
     # Phone (E.164) is the canonical lead_id — same value HubSpot MQL events use.
     lead_id = lead_phone
 
-    # Outbound delivery callbacks (TextUs reporting back on messages WE sent)
-    # arrive via the same webhook as real inbound. Don't create a new row —
-    # find the originating row (written by the dispatcher with status=queued
-    # and textus_message_id) and update its status in place. Also skip the
-    # sms.received EventBridge publish so the agent doesn't get tricked into
-    # responding to its own outbound.
+    # Outbound delivery callbacks update the originating row in place; no new row, no publish (see docs/implementation-notes.md).
     normalized_direction = _DIRECTION_MAP.get(direction, direction)
     if normalized_direction == "outbound":
         if not message_id:
@@ -104,9 +88,7 @@ def handler(event, context):
             )
             return {"statusCode": 200, "body": json.dumps({"skipped": "outbound without message_id"})}
 
-        # GSI lookup by textus_message_id — sparse index, only outbound rows
-        # written by the dispatcher are projected. KEYS_ONLY: returns the
-        # base-table primary key (lead_id + message_id) plus textus_message_id.
+        # GSI lookup by textus_message_id (sparse, KEYS_ONLY).
         items = list(Message.textus_message_id_index.query(message_id))
         if not items:
             logger.warning(
@@ -115,10 +97,7 @@ def handler(event, context):
             )
             return {"statusCode": 200, "body": json.dumps({"skipped": "unknown outbound message"})}
 
-        # Set the new status plus the same webhook context we capture on
-        # inbound rows (conversation_slug, contact_id, contact_name, action,
-        # raw_payload). Symmetric with inbound — same field set on both
-        # directions, so the agent's read code doesn't need to branch.
+        # Same field set as inbound rows so reads don't branch on direction.
         for item in items:
             item.update(actions=[
                 Message.status.set(message_status),
@@ -139,13 +118,7 @@ def handler(event, context):
         )
         return {"statusCode": 200, "body": json.dumps({"updated": len(items)})}
 
-    # Write message to Messages table.
-    # `message_id` is an opaque UUID4 (NOT the same as `textus_message_id`,
-    # TextUs's external id) — stable across attribute updates. `timestamp`
-    # is the event time (received_at for inbound); TextUs sends Z-suffixed,
-    # normalize to the canonical +0000 form so all rows sort identically.
-    # textus_message_id is omitted when missing (sparse GSI hash key —
-    # empty strings aren't allowed in DDB GSI key attributes).
+    # message_id is an opaque UUID4; timestamp normalized to +0000; textus_message_id omitted when missing (sparse GSI key).
     received_at = normalize_iso(display_timestamp) if display_timestamp else now
     msg_kwargs = dict(
         lead_id=lead_id,
@@ -165,7 +138,7 @@ def handler(event, context):
     Message(**msg_kwargs).save()
     logger.info("Message stored", extra={"lead_id": lead_id, "action": action})
 
-    # Upsert session — update preserves fields added by the agent
+    # Upsert session — update preserves fields added by the agent.
     session_id = conversation_slug or f"session-{lead_id}"
     ttl = int(time.time()) + (SESSION_TTL_HOURS * 3600)
     Session(session_id=session_id).update(actions=[
@@ -175,7 +148,6 @@ def handler(event, context):
         Session.ttl.set(ttl),
     ])
 
-    # Publish sms.received event for agent pickup
     try:
         publish_event(
             source="textus.ingest",

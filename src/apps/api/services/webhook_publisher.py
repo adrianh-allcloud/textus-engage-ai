@@ -42,6 +42,5 @@ class WebhookPublisher:
         except EventBridgePublishError as e:
             raise WebhookPublishError(str(e))
         except Exception as e:
-            # boto3 ClientError, EndpointResolutionError, network errors, etc.
-            # Wrap so the route surfaces a structured 500 instead of a raw traceback.
+            # Wrap any boto3/network error so the route surfaces a structured 500.
             raise WebhookPublishError(f"unexpected EventBridge error: {e}")

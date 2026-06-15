@@ -1,17 +1,4 @@
-"""Scrape the TextUs help center (docs.textus.com) into markdown files.
-
-Fetches every article listed in the sitemap, extracts the Intercom article
-body, and converts it to markdown under docs/textus/raw/.
-
-Usage (from project root):
-    uv run python tools/knowledge_base/scrape_textus_docs.py
-
-Deps: markdownify (direct), beautifulsoup4 + certifi (transitive). The certifi
-CA bundle is used explicitly because the venv Python otherwise can't verify
-docs.textus.com's TLS cert on macOS.
-
-Pairs with strip_images_and_related.py, which post-processes raw/ into rag/.
-"""
+"""Scrape the TextUs help center (docs.textus.com) into markdown under docs/textus/raw/."""
 
 import re
 import ssl
@@ -47,8 +34,7 @@ def slug_for(url: str, *, with_id: bool) -> str:
     if not m:
         return url.rsplit("/", 1)[-1]
     article_id, slug = m.group(1), m.group(2)
-    # Two articles can share a slug under different ids — prefix the id for
-    # those so neither overwrites the other.
+    # Id-prefix slugs shared by multiple articles so neither overwrites the other.
     return f"{article_id}-{slug}" if with_id else slug
 
 
@@ -64,7 +50,6 @@ def fetch_and_convert(url: str, slug: str) -> tuple[str, str | None, str | None]
         title_el = soup.find("h1") or soup.find("title")
         title = title_el.get_text(strip=True) if title_el else slug
 
-        # Intercom wraps the article in .article.intercom-force-break.
         body = (
             soup.select_one("article .article.intercom-force-break")
             or soup.select_one(".article_body")
@@ -94,7 +79,6 @@ def main() -> None:
     urls = article_urls()
     print(f"Found {len(urls)} articles in sitemap.", flush=True)
 
-    # Resolve slug collisions up front: any slug used by >1 url gets id-prefixed.
     base_slugs = [slug_for(u, with_id=False) for u in urls]
     dupes = {s for s, n in Counter(base_slugs).items() if n > 1}
     slugs = [slug_for(u, with_id=(s in dupes)) for u, s in zip(urls, base_slugs)]

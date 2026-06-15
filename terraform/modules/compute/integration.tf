@@ -1,12 +1,6 @@
-###############################################################################
-# Integration layer — event-driven lambdas
-#
-#   - enrich_lead       (async — EventBridge triggered on lead.created)
-###############################################################################
+# Integration layer — enrich_lead (async, EventBridge on lead.created).
 
-#############################################
 # DLQ for async enrich failures
-#############################################
 
 resource "aws_sqs_queue" "enrich_dlq" {
   name                      = "${var.project_name}-enrich-dlq"
@@ -36,9 +30,7 @@ resource "aws_sqs_queue_policy" "enrich_dlq" {
   policy    = data.aws_iam_policy_document.enrich_dlq_access.json
 }
 
-#############################################
 # enrich_lead lambda + EventBridge rule
-#############################################
 
 data "aws_iam_policy_document" "enrich_lead" {
   statement {

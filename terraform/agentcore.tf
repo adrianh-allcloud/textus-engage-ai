@@ -1,14 +1,7 @@
-###############################################################################
-# AgentCore — wires the agentcore_runtime module with the env-specific
-# build context (Dockerfile + uv project + agent package at repo root)
-#
-# Kept at root (not inside compute module) because it depends on module.api
-# outputs (api_url) which would create a circular dependency through the
-# compute → api → agentcore → compute chain.
-###############################################################################
+# AgentCore — wires the agentcore_runtime module with the build context.
+# Kept at root (not in compute) because it depends on module.api's api_url.
 
-# Bundles the build context: root Dockerfile, uv project files, agent package.
-# Adding a new agent source file requires another `source` block.
+# Build-context bundle. Adding a new agent source file requires another `source` block.
 data "archive_file" "agent_source" {
   type        = "zip"
   output_path = "${path.root}/.terraform/agent-code.zip"
@@ -110,13 +103,10 @@ module "agentcore_runtime" {
   name_prefix       = local.agentcore_prefix
   agent_name        = var.agent_name
   agent_description = var.agentcore_description
-  # Default to the source-archive MD5 so each content change becomes a new
-  # immutable ECR tag and forces an AgentCore runtime version bump. A
-  # mutable tag like "latest" leaves Terraform unable to detect rollouts.
+  # Default to source-archive MD5 so each content change becomes a new immutable ECR tag.
   image_tag    = var.image_tag != "" ? var.image_tag : data.archive_file.agent_source.output_md5
   network_mode = var.network_mode
-  # Agent runtime needs the table names so pynamodb models bind correctly
-  # at import time (Lead/Message read os.environ in Meta).
+  # Table names must be set at import time (pynamodb models read os.environ in Meta).
   environment_variables = merge(
     {
       MESSAGES_TABLE      = module.data.messages_table_name
@@ -135,13 +125,8 @@ module "agentcore_runtime" {
   account_id              = local.account_id
 }
 
-#############################################
-# App-specific permissions on the agent role
-#
-# The agentcore_runtime module grants only generic runtime perms (Bedrock,
-# ECR, X-Ray, marketplace). This adds the DDB + KMS access the lead-
-# qualification agent needs to read context and write Message rows.
-#############################################
+# App-specific permissions on the agent role (DDB + KMS + secrets + KB).
+# The module itself grants only generic runtime perms.
 
 data "aws_iam_policy_document" "agent_app_perms" {
   statement {

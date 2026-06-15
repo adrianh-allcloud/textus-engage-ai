@@ -1,7 +1,4 @@
-###############################################################################
-# KMS Key for data encryption
-###############################################################################
-
+# KMS key for data encryption
 resource "aws_kms_key" "data" {
   description             = "${var.project_name} data encryption key"
   enable_key_rotation     = true

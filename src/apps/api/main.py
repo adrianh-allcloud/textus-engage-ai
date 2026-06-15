@@ -22,5 +22,4 @@ def healthz():
     return {"status": "ok"}
 
 
-# Lambda handler for API Gateway integration via Mangum.
 handler = Mangum(app, lifespan="off")

@@ -1,27 +1,16 @@
-###############################################################################
-# Dispatcher + agent worker — kept at root to avoid circular dependencies
-# between agentcore_runtime (needs api_url from module.api) and
-# agent_worker (needs agentcore_runtime_arn) and dispatch_messages
-# (references agent_worker.function_arn/name).
-#
-# The scheduler_poller Lambda lives in modules/compute/messaging.tf.
-###############################################################################
+# Dispatcher + agent worker — kept at root to avoid circular deps between
+# agentcore_runtime, agent_worker, and dispatch_messages. (scheduler_poller
+# lives in modules/compute/messaging.tf.)
 
-#############################################
 # DLQ for dispatcher failures
-#############################################
 
 resource "aws_sqs_queue" "dispatch_dlq" {
   name                      = "${var.project_name}-dispatch-dlq"
   message_retention_seconds = 1209600 # 14 days
 }
 
-#############################################
-# Agent worker Lambda (async — owns the slow AgentCore invoke)
-#
-# Invoked fire-and-forget by dispatch_messages so the DDB stream consumer
-# doesn't block on bedrock-agentcore:InvokeAgentRuntime (~5–15s per call).
-#############################################
+# Agent worker Lambda — async; invoked fire-and-forget by dispatch_messages so
+# the DDB stream consumer doesn't block on the slow AgentCore invoke.
 
 resource "aws_sqs_queue" "agent_worker_dlq" {
   name                      = "${var.project_name}-agent-worker-dlq"
@@ -39,9 +28,9 @@ data "aws_iam_policy_document" "agent_worker" {
     ]
   }
   statement {
-    sid       = "InvokeAgentCore"
-    effect    = "Allow"
-    actions   = ["bedrock-agentcore:InvokeAgentRuntime"]
+    sid     = "InvokeAgentCore"
+    effect  = "Allow"
+    actions = ["bedrock-agentcore:InvokeAgentRuntime"]
     resources = [
       module.agentcore_runtime.runtime_arn,
       "${module.agentcore_runtime.runtime_arn}/runtime-endpoint/*",
@@ -66,8 +55,6 @@ module "agent_worker" {
 
   function_name                  = "${var.project_name}-agent-worker"
   source_dir                     = "${path.root}/../src/apps/lambdas/agent_worker"
-  # The synchronous AgentCore invoke is the entire job; give it generous
-  # headroom over Bedrock latency without leaving zombie billable time.
   timeout                        = 120
   memory_size                    = 512
   reserved_concurrent_executions = 20
@@ -95,9 +82,7 @@ resource "aws_lambda_function_event_invoke_config" "agent_worker" {
   }
 }
 
-#############################################
 # Dispatcher Lambda
-#############################################
 
 data "aws_iam_policy_document" "dispatch_messages" {
   statement {
@@ -177,9 +162,7 @@ module "dispatch_messages" {
   inline_policy_json = data.aws_iam_policy_document.dispatch_messages.json
 }
 
-#############################################
 # DDB stream → dispatcher Lambda
-#############################################
 
 resource "aws_lambda_event_source_mapping" "dispatch_stream" {
   event_source_arn                   = module.data.messages_stream_arn

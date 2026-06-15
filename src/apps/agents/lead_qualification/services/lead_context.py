@@ -1,11 +1,4 @@
-"""Read the current lead's profile + recent conversation directly from DynamoDB.
-
-Agent-owned: the agent container already has DynamoDB access (agent.py loads the
-profile and history into the system prompt), so the `get_lead_context` tool reads
-in-process rather than calling the API. No extra network hop, no credentials —
-the read carries no upstream secrets, so there's nothing to gain from the API
-boundary that the write tools keep.
-"""
+"""Read the current lead's profile + recent conversation directly from DynamoDB (in-process)."""
 
 import json
 
@@ -24,12 +17,9 @@ def _clean(value):
 
 
 def curate_enrichment(raw: "str | None") -> dict:
-    """Distill the stored ZoomInfo enrichment blob into the few firmographic
-    fields useful for qualifying a lead.
+    """Curate the stored ZoomInfo blob to a few firmographic fields ({} if none/failed).
 
-    Returns {} when there's nothing usable — missing, unparseable, or a
-    failed/skipped enrichment (whose blob has no company/contact). ZoomInfo's
-    `revenue` field is in thousands of USD, reflected in the key name.
+    ZoomInfo `revenue` is in thousands of USD (reflected in the key name).
     """
     if not raw:
         return {}

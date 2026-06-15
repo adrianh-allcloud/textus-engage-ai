@@ -1,10 +1,6 @@
-###############################################################################
-# Root module — instantiates the 4 stacks under one terraform state.
-#
+# Root module — instantiates the stacks under one terraform state.
 # Dependency direction: foundation → data → compute → api
-# agentcore and dispatch/agent_worker stay at root (to avoid circular deps
-# between api_url and agentcore, and agentcore_runtime_arn and compute).
-###############################################################################
+# (agentcore + dispatch/agent_worker stay at root to avoid circular deps.)
 
 module "foundation" {
   source = "./modules/foundation"

@@ -16,7 +16,7 @@ def _hubspot_sig(body: bytes, secret: str) -> str:
 
 
 def test_textus_webhook_publishes_via_service(client):
-    """Happy path — override publisher to capture the call."""
+    """Happy path: override publisher to capture the call."""
     from apps.api.main import app
     from apps.api.dependencies import get_webhook_publisher
 
@@ -46,7 +46,7 @@ def test_textus_webhook_publishes_via_service(client):
 
 
 def test_textus_webhook_rejects_bad_signature(client):
-    """Bad signature — use the real WebhookPublisher so HMAC math is exercised."""
+    """Bad signature is rejected (real WebhookPublisher exercises HMAC)."""
     resp = client.post(
         "/webhooks/textus",
         content=b'{"x":1}',
@@ -56,7 +56,7 @@ def test_textus_webhook_rejects_bad_signature(client):
 
 
 def test_hubspot_webhook_publishes_via_service(client):
-    """Happy path — override publisher to capture the call."""
+    """Happy path: override publisher to capture the call."""
     from apps.api.main import app
     from apps.api.dependencies import get_webhook_publisher
 
@@ -86,7 +86,7 @@ def test_hubspot_webhook_publishes_via_service(client):
 
 
 def test_hubspot_webhook_rejects_bad_signature(client):
-    """Bad signature — use the real WebhookPublisher so HMAC math is exercised."""
+    """Bad signature is rejected (real WebhookPublisher exercises HMAC)."""
     resp = client.post(
         "/webhooks/hubspot",
         content=b'{"x":1}',
@@ -95,10 +95,7 @@ def test_hubspot_webhook_rejects_bad_signature(client):
     assert resp.status_code == 401
 
 
-# The detail-type the publisher emits MUST match the EventBridge rule patterns
-# (terraform/modules/compute/ingestion.tf) and the ingest handler fixtures
-# (tests/events/*.json). A mismatch silently drops the event — the rule never
-# matches, so the ingest lambda never fires and nothing reaches DynamoDB.
+# Emitted detail-type MUST match the EventBridge rule patterns or the event is silently dropped.
 def test_publish_textus_emits_canonical_detail_type():
     from apps.api.services import webhook_publisher as wp
 

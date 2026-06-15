@@ -1,18 +1,6 @@
 #!/bin/bash
-# ============================================================================
-# Build and Verify Docker Image for AgentCore Runtime
-# ============================================================================
-# This script is called by Terraform during deployment to:
-# 1. Trigger CodeBuild to build the Docker image
-# 2. Wait for the build to complete
-# 3. Verify the image was successfully pushed to ECR
-#
-# Parameters:
-#   $1 - CodeBuild project name
-#   $2 - AWS region
-#   $3 - ECR repository name
-#   $4 - Image tag
-#   $5 - ECR repository URL
+# Trigger CodeBuild for the AgentCore image, wait, and verify the push to ECR.
+# Called by Terraform. Args: $1 project  $2 region  $3 ecr-repo  $4 image-tag  $5 ecr-url
 
 set -e
 

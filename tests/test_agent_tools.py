@@ -1,10 +1,4 @@
-"""Tests for the lead-qualification agent's Strands tools.
-
-`schedule_message`, `get_lead_context`, and `update_hubspot` are custom to this
-project; `current_time` and `calculator` come from `strands_tools` and are not
-tested here. There is no synchronous send tool — SMS sending is isolated to the
-stream-triggered dispatch lambda.
-"""
+"""Tests for the lead-qualification agent's custom Strands tools."""
 
 import json
 import os
@@ -15,8 +9,7 @@ from pathlib import Path
 
 import pytest
 
-# Make `src/` importable as a package root for the agent code, which is
-# packaged & shipped to AgentCore from there (not bundled as a Lambda).
+# Make `src/` importable as a package root for the agent code.
 sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 
 os.environ.setdefault("AWS_REGION", "us-east-1")
@@ -25,12 +18,7 @@ os.environ.setdefault("API_BASE_URL", "https://test.example.com")
 
 @pytest.fixture
 def schedule_message(aws_env):
-    """Build the agent's tools bound to a known lead and return the
-    `schedule_message` tool. The Message model resolves its table name
-    + region from os.environ at class-creation time; conftest sets
-    MESSAGES_TABLE before tests run, so the model is bound to the moto
-    table already.
-    """
+    """Return the schedule_message tool bound to a known lead (moto-backed table)."""
     from apps.agents.lead_qualification.tools import build_tools
 
     tools = build_tools(lead_id="+19998887777")
@@ -59,7 +47,7 @@ def test_schedule_message_writes_outbound_scheduled_row(schedule_message, aws_en
     row = _read_only_row(aws_env["messages"], "+19998887777")
     assert row["direction"] == "outbound"
     assert row["status"] == "scheduled"
-    # For scheduled rows, timestamp IS the planned-send moment.
+    # For scheduled rows, timestamp is the planned-send moment.
     assert row["timestamp"] == when_iso
 
 
@@ -79,7 +67,7 @@ def test_schedule_message_refuses_past_time(schedule_message, aws_env):
 
 def test_schedule_message_accepts_z_and_offset_forms(schedule_message, aws_env):
     when = datetime.now(timezone.utc) + timedelta(hours=1)
-    # Drop micros so the round-trip is exact, then express in `Z` form.
+    # Drop micros for an exact round-trip, then express in Z form.
     when = when.replace(microsecond=0)
     z_form = when.strftime("%Y-%m-%dT%H:%M:%SZ")
 
@@ -141,8 +129,7 @@ def _seed_lead(aws_env, lead_id="+15551234567"):
 
 
 def test_get_lead_context_reads_dynamodb_in_process(aws_env):
-    """get_lead_context reads the bound lead's profile + history directly from
-    DynamoDB — no HTTP hop to the API."""
+    """get_lead_context reads profile + history directly from DynamoDB, no HTTP hop."""
     _seed_lead(aws_env)
     tools = _build_http_tools(lead_id="+15551234567")
     get_lead_context = tools["get_lead_context"]
@@ -259,8 +246,7 @@ def test_search_kb_returns_formatted_chunks(aws_env, monkeypatch):
     kwargs = fake.retrieve.call_args[1]
     assert kwargs["knowledgeBaseId"] == "KB123"
     assert kwargs["retrievalQuery"] == {"text": "what is 10DLC?"}
-    # Hierarchical chunking returns whole articles (~800-1400 tok each); 3 is
-    # ample context for an SMS-length reply without bloating the Haiku turn.
+    # Whole-article chunks; 3 is enough context without bloating the turn.
     assert kwargs["retrievalConfiguration"]["vectorSearchConfiguration"]["numberOfResults"] == 3
     assert "10-digit long code" in result
 
@@ -284,8 +270,7 @@ def test_search_kb_client_error_returns_error_string(aws_env, monkeypatch):
 
 
 def test_search_kb_logs_exception_but_hides_detail_from_llm(aws_env, monkeypatch, caplog):
-    """The retrieve failure is logged server-side (for CloudWatch root-cause) but
-    the LLM-facing string stays sanitized — no internal detail leaks through it."""
+    """Retrieve failure is logged server-side but kept out of the LLM-facing string."""
     import logging
 
     monkeypatch.setenv("KNOWLEDGE_BASE_ID", "KB123")
@@ -295,11 +280,9 @@ def test_search_kb_logs_exception_but_hides_detail_from_llm(aws_env, monkeypatch
         with patcher:
             result = tool(query="anything")
 
-    # LLM never sees the underlying error detail...
-    assert "boom-secret-detail" not in result
+    assert "boom-secret-detail" not in result  # hidden from LLM
     assert "error" in result and "unavailable" in result
-    # ...but it IS captured in logs for debugging.
-    assert "boom-secret-detail" in caplog.text
+    assert "boom-secret-detail" in caplog.text  # but captured in logs
 
 
 def test_search_kb_missing_env_returns_error_string(aws_env, monkeypatch):
@@ -309,11 +292,7 @@ def test_search_kb_missing_env_returns_error_string(aws_env, monkeypatch):
     assert "error" in result and "unavailable" in result
 
 
-# ---------------------------------------------------------------------------
-# Enrichment surfacing — the ZoomInfo firmographics must reach the agent
-# (curated, not the raw blob).
-# ---------------------------------------------------------------------------
-
+# Enrichment surfacing: curated ZoomInfo firmographics must reach the agent.
 # Shape exactly as enrich_lead writes it (company-only match: person fields empty).
 _ENRICHMENT_BLOB = json.dumps({
     "enrichment_source": "zoominfo",

@@ -1,7 +1,3 @@
-###############################################################################
-# Secrets Manager
-###############################################################################
-
 resource "aws_secretsmanager_secret" "api_keys" {
   name        = "${var.project_name}/api-keys"
   description = "API credentials for HubSpot, ZoomInfo, and TextUs integrations"

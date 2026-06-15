@@ -26,7 +26,6 @@ def test_publish_event_calls_put_events_with_expected_shape():
     assert entries[0]["Source"] == "textus.ingest"
     assert entries[0]["DetailType"] == "sms.received"
     assert entries[0]["EventBusName"] == "test-bus"
-    # Detail is JSON-encoded
     import json
     assert json.loads(entries[0]["Detail"]) == {"lead_id": "+15551234567"}
 
@@ -51,14 +50,12 @@ def test_publish_event_raises_on_failed_entries():
 
 
 def test_publish_event_uses_default_client_when_none_given():
-    """Smoke test: with no client= kwarg, the function builds its own
-    via boto3.client('events'). We patch the import to avoid real AWS."""
+    """With no client= kwarg, the module-scope default client is used."""
     import lib.events
 
     fake_client = MagicMock()
     fake_client.put_events.return_value = {"FailedEntryCount": 0, "Entries": []}
 
-    # Replace the module-scope default client for this test.
     saved = lib.events._default_client
     lib.events._default_client = fake_client
     try:

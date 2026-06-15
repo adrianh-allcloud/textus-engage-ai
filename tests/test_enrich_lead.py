@@ -89,8 +89,7 @@ class TestZoomInfoPkiAuth:
 
         assert token == "access-token-xyz"
         assert captured["url"].endswith("/authenticate")
-        # The access token is obtained by presenting the self-signed client JWT
-        # as a bearer — NOT by posting username/password in the body.
+        # Token obtained via the self-signed client JWT as bearer, not body creds.
         auth = captured["headers"].get("Authorization", "")
         assert auth.startswith("Bearer ")
         assert not captured["body"]
@@ -118,9 +117,7 @@ class TestZoomInfoPkiAuth:
         assert "invalid client_id" in msg  # body surfaced, not discarded
 
 
-# Real ZoomInfo enrich response shapes (captured from the live API).
-# The matched record is nested at data.result[0].data[0]; the company is
-# nested inside that record as {"company": {"id": ..., "name": ...}}.
+# Real ZoomInfo enrich response shapes; matched record nested at data.result[0].data[0].
 _CONTACT_RESPONSE = {
     "success": True,
     "data": {
@@ -157,8 +154,7 @@ _COMPANY_RESPONSE = {
 
 
 class TestZoomInfoOutputFields:
-    """This account's ZoomInfo tier disallows certain output fields; requesting
-    them makes the whole enrich call 400. They must not be requested."""
+    """Disallowed output fields (would 400 this tier) must not be requested."""
 
     def test_contact_fields_exclude_disallowed(self, enrich_lead):
         assert "linkedInUrl" not in enrich_lead.CONTACT_OUTPUT_FIELDS

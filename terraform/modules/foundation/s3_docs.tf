@@ -1,8 +1,4 @@
-###############################################################################
-# S3 Bucket for RAG source documents (Textus help-center markdown, etc.).
-# Organize content by source under prefixes (textus/, hubspot/, internal/...).
-###############################################################################
-
+# S3 bucket for RAG source documents (organized by source prefix).
 resource "aws_s3_bucket" "docs" {
   bucket        = "${var.project_name}-docs-${data.aws_caller_identity.current.account_id}"
   force_destroy = true
@@ -19,8 +15,7 @@ resource "aws_s3_bucket_versioning" "docs" {
 resource "aws_s3_bucket_server_side_encryption_configuration" "docs" {
   bucket = aws_s3_bucket.docs.id
 
-  # SSE-S3 (not CMK) — content is public help-center docs, and Bedrock
-  # Knowledge Base's auto-created loader role doesn't get kms:Decrypt by default.
+  # SSE-S3 (not CMK): Bedrock KB's auto-created loader role lacks kms:Decrypt.
   rule {
     apply_server_side_encryption_by_default {
       sse_algorithm = "AES256"

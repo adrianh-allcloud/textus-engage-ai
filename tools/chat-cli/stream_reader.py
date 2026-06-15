@@ -1,8 +1,4 @@
-"""Read the messages-table DynamoDB Stream and surface agent reply rows.
-
-`_parse_outbound` is a pure record→event filter (unit-tested). `MessageStreamReader`
-(Task 3) handles shard iteration in a background thread and enqueues ReplyEvents.
-"""
+"""Read the messages-table DynamoDB Stream and surface agent reply rows."""
 
 import queue
 import threading
@@ -18,7 +14,7 @@ class ReplyEvent:
     body: str
     status: str
     timestamp: str
-    is_new: bool  # True for the INSERT that first carries the reply
+    is_new: bool
 
 
 def _parse_outbound(record: dict, lead_id: str) -> "ReplyEvent | None":
@@ -43,9 +39,7 @@ def _parse_outbound(record: dict, lead_id: str) -> "ReplyEvent | None":
 
 
 class MessageStreamReader:
-    """Reads a DynamoDB table stream in a background thread and enqueues
-    ReplyEvents for outbound rows matching `lead_id`. Uses LATEST iterators, so
-    only records created after start() are seen."""
+    """Enqueue ReplyEvents for outbound rows matching `lead_id` from the table stream (LATEST)."""
 
     def __init__(self, table_name, lead_id, region,
                  dynamodb_client=None, streams_client=None, poll_interval=1.0):

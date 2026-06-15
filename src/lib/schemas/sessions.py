@@ -1,8 +1,4 @@
-"""Session model — backs the `sessions` DynamoDB table.
-
-Status values: "active" | "qualified" | "disqualified" | "expired".
-TTL is enforced by DynamoDB's built-in TTL (epoch seconds).
-"""
+"""Session model — backs the `sessions` DynamoDB table. Status: active|qualified|disqualified|expired; TTL in epoch seconds."""
 
 import os
 

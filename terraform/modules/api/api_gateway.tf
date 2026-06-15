@@ -1,16 +1,4 @@
-###############################################################################
-# API Gateway (REST)
-#
-# All routes proxied to the api Lambda (FastAPI + Mangum), which handles:
-#   POST /webhooks/hubspot  — HMAC validation + EventBridge
-#   POST /webhooks/textus   — HMAC validation + EventBridge
-#   POST /crm/update-hubspot  — credential boundary for the HubSpot write
-#   GET  /healthz
-#
-# The agent reads lead context in-process (no API route) and never sends SMS
-# directly — outbound SMS is owned by the DDB-stream-triggered dispatch lambda.
-###############################################################################
-
+# API Gateway (REST) — all routes proxied to the api Lambda (FastAPI + Mangum).
 resource "aws_api_gateway_rest_api" "api" {
   name        = "${var.project_name}-api"
   description = "FastAPI app — webhooks, agent tools, health"
@@ -20,10 +8,7 @@ resource "aws_api_gateway_rest_api" "api" {
   }
 }
 
-#############################################
-# Account-level CloudWatch Logs role
-# (one per AWS account — see plan note about multi-env collision)
-#############################################
+# Account-level CloudWatch Logs role (one per AWS account)
 
 resource "aws_iam_role" "apigw_cloudwatch_logs" {
   name = "${var.project_name}-apigw-cloudwatch-logs"
@@ -48,10 +33,7 @@ resource "aws_api_gateway_account" "main" {
   cloudwatch_role_arn = aws_iam_role.apigw_cloudwatch_logs.arn
 }
 
-#############################################
-# Proxy resource + method + integration
-# ANY /{proxy+} → api Lambda
-#############################################
+# Proxy resource + method + integration: ANY /{proxy+} → api Lambda
 
 resource "aws_api_gateway_resource" "proxy" {
   rest_api_id = aws_api_gateway_rest_api.api.id
@@ -92,9 +74,7 @@ resource "aws_api_gateway_integration" "root_lambda" {
   uri                     = module.api.invoke_arn
 }
 
-#############################################
 # API Gateway access log group + deployment + stage
-#############################################
 
 resource "aws_cloudwatch_log_group" "api_gateway_access" {
   name              = "/aws/apigateway/${var.project_name}-api"
@@ -157,8 +137,7 @@ resource "aws_api_gateway_method_settings" "v1_throttling" {
     throttling_burst_limit = 50
     metrics_enabled        = true
     logging_level          = "ERROR"
-    # Never set data_trace_enabled = true — logs request/response bodies
-    # which could contain PII and secrets.
+    # Keep false: data_trace logs request/response bodies (PII + secrets).
     data_trace_enabled = false
   }
 }

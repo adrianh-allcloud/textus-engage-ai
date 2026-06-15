@@ -16,9 +16,7 @@ variable "aws_region" {
   default     = "us-east-1"
 }
 
-# Powertools Lambda layer is published per-region by AWS.
-# Layer ARN format: arn:aws:lambda:{region}:017000801446:layer:AWSLambdaPowertoolsPythonV3-python312-x86_64:{version}
-# Check the current version: https://docs.powertools.aws.dev/lambda/python/latest/#lambda-layer
+# Powertools layer version (per-region); check https://docs.powertools.aws.dev/lambda/python/latest/#lambda-layer
 variable "powertools_layer_version" {
   description = "Version number of the AWS Lambda Powertools Python V3 layer"
   type        = number
@@ -37,9 +35,7 @@ variable "scheduling_page_url" {
   default     = "https://meetings.hubspot.com/kevin-fredrick3/textus-bdr-demo"
 }
 
-###############################################################################
 # AgentCore runtime variables
-###############################################################################
 
 variable "agent_name" {
   description = "Name for the AgentCore runtime (max 48 chars, alphanumeric and underscores, starts with a letter)"
@@ -64,7 +60,7 @@ variable "network_mode" {
 }
 
 variable "image_tag" {
-  description = "Docker image tag for the AgentCore runtime container. When empty (default), the tag is derived from the agent source archive MD5 so every content change pushes a new immutable tag and Terraform updates the AgentCore runtime to a new version. Override with a specific tag (e.g. a release SHA) only when pinning to a known image."
+  description = "Docker image tag for the AgentCore runtime. Empty (default) derives the tag from the source archive MD5; override only to pin a specific image."
   type        = string
   default     = ""
 }
@@ -93,9 +89,7 @@ variable "manage_api_gateway_account" {
   default     = false
 }
 
-###############################################################################
 # Computed locals
-###############################################################################
 
 data "aws_caller_identity" "current" {}
 data "aws_region" "current" {}

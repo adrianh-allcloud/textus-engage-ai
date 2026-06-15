@@ -200,4 +200,5 @@ context in-process and never sends SMS directly).
 
 - [decisions.md](decisions.md) — architecture decisions (identity, idempotency, agent framework, KB chunking, …).
 - [integrations.md](integrations.md) — HubSpot / TextUs / ZoomInfo technical reference + secrets.
+- [implementation-notes.md](implementation-notes.md) — code-level rationale extracted from inline comments.
 - [dev-tooling.md](dev-tooling.md) — webhook simulators, chat-cli, KB pipeline.

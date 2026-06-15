@@ -29,8 +29,7 @@ def _event(
 
 
 def test_handler_invokes_agentcore_with_payload(monkeypatch):
-    """Happy path: AgentCore is called with the full payload, no DDB
-    contention so cancel-pending is a no-op."""
+    """Happy path: AgentCore is called with the full payload."""
     from apps.lambdas.agent_worker import handler
 
     fake_invoke = MagicMock(return_value={"statusCode": 200})
@@ -47,10 +46,7 @@ def test_handler_invokes_agentcore_with_payload(monkeypatch):
 
 
 def test_cancel_runs_before_agent_invoke(monkeypatch, aws_env):
-    """Regression: a row the agent schedules during invoke_agent_runtime
-    must survive. Cancel of stale `status=scheduled` rows has to happen
-    BEFORE the synchronous agent call, not after, or the schedule_message
-    tool's write gets immediately cancelled."""
+    """Cancel of stale scheduled rows must run before the agent invoke, not after."""
     from apps.lambdas.agent_worker import handler
     from lib.enums import Direction, Status
     from lib.schemas.messages import Message
@@ -67,8 +63,7 @@ def test_cancel_runs_before_agent_invoke(monkeypatch, aws_env):
         body="stale follow-up",
     ).save()
 
-    # Simulate the agent's schedule_message tool writing a fresh row
-    # mid-invocation. This is what would get wiped if cancel ran after.
+    # Agent's schedule_message tool writes a fresh row mid-invocation.
     def fake_invoke(*, agentRuntimeArn, qualifier, payload):
         Message(
             lead_id=lead_id,

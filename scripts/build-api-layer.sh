@@ -1,19 +1,6 @@
 #!/usr/bin/env bash
-# ============================================================================
-# Build the api-runtime Lambda Layer zip.
-#
-# What it does:
-#   1. Cleans the staging directory.
-#   2. uv pip installs the `api-runtime` dependency group (fastapi, mangum,
-#      pydantic, urllib3, and after Plan 12: pydantic-settings) using Linux
-#      wheels so the zip works on Lambda regardless of host platform.
-#   3. Zips staging/ to terraform/.terraform/api-runtime-layer.zip.
-#
-# Output (consumed by terraform/api_layer.tf):
-#   terraform/.terraform/api-runtime-layer.zip
-#
-# Re-run whenever the `api-runtime` group in pyproject.toml changes.
-# ============================================================================
+# Build the api-runtime Lambda Layer zip (uv `api-runtime` group, linux wheels) → terraform/api_layer.tf.
+# Re-run when the `api-runtime` group in pyproject.toml changes.
 
 set -euo pipefail
 

@@ -1,18 +1,15 @@
-###############################################################################
-# API service — FastAPI + Mangum + Lambda + API Gateway REST API
-###############################################################################
-
+# API service — FastAPI + Mangum Lambda
 data "aws_iam_policy_document" "api" {
   statement {
-    sid     = "ReadSecret"
-    effect  = "Allow"
-    actions = ["secretsmanager:GetSecretValue"]
+    sid       = "ReadSecret"
+    effect    = "Allow"
+    actions   = ["secretsmanager:GetSecretValue"]
     resources = [var.api_keys_secret_arn]
   }
   statement {
-    sid     = "PublishEvents"
-    effect  = "Allow"
-    actions = ["events:PutEvents"]
+    sid       = "PublishEvents"
+    effect    = "Allow"
+    actions   = ["events:PutEvents"]
     resources = [var.event_bus_arn]
   }
   statement {
@@ -26,15 +23,15 @@ data "aws_iam_policy_document" "api" {
     ]
   }
   statement {
-    sid     = "WriteMessagesForSendSms"
-    effect  = "Allow"
-    actions = ["dynamodb:PutItem", "dynamodb:UpdateItem"]
+    sid       = "WriteMessagesForSendSms"
+    effect    = "Allow"
+    actions   = ["dynamodb:PutItem", "dynamodb:UpdateItem"]
     resources = [var.messages_table_arn]
   }
   statement {
-    sid     = "UseKmsKey"
-    effect  = "Allow"
-    actions = ["kms:Decrypt", "kms:GenerateDataKey"]
+    sid       = "UseKmsKey"
+    effect    = "Allow"
+    actions   = ["kms:Decrypt", "kms:GenerateDataKey"]
     resources = [var.kms_key_arn]
   }
 }
@@ -59,8 +56,7 @@ module "api" {
     DECISION_LOGS_TABLE     = var.decision_logs_table_name
     POWERTOOLS_SERVICE_NAME = "api"
     POWERTOOLS_LOG_LEVEL    = "INFO"
-    # Keep in sync with aws_api_gateway_stage.v1.stage_name (see api_gateway.tf).
-    # Hardcoded to break a dep cycle: lambda env → stage → deployment → integration → lambda.
+    # Must match aws_api_gateway_stage.v1.stage_name; hardcoded to break a dep cycle.
     API_ROOT_PATH = "/v1"
   }
 

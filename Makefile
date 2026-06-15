@@ -1,22 +1,11 @@
-# Deployment and dev tasks. Default env is dev; override with ENV=prod.
-#
-# First-time setup (or after switching envs / backend changes):
-#   cd terraform && terraform init -reconfigure -backend-config=envs/$(ENV).backend.hcl
-#
-# Day-to-day:
-#   make plan
-#   make apply
-#   make test
-#   make tail-logs FN=textus-lead-qual-api
-#   make plan ENV=prod
-#
+# Deployment and dev tasks. Default ENV=dev (override with ENV=prod). `make help` lists targets.
+# First-time / backend change: cd terraform && terraform init -reconfigure -backend-config=envs/$(ENV).backend.hcl
 ENV         ?= dev
 TF_DIR      := terraform
 TF_VAR_FILE := envs/$(ENV).tfvars
 TF          := terraform -chdir=$(TF_DIR)
 
-# Load local dev config (.env is gitignored). Provides SIM_PHONE for webhook
-# sims. Leading '-' ignores a missing file; command-line vars still override.
+# Load local dev config (.env is gitignored; provides SIM_PHONE). '-' ignores a missing file.
 -include .env
 
 .PHONY: help test plan apply destroy tail-logs scrape-docs strip-docs docs \
@@ -49,17 +38,11 @@ strip-docs: ## Strip images + Related Articles: docs/textus/raw/ → rag/
 
 docs: scrape-docs strip-docs ## Full docs pipeline (scrape then strip)
 
-# --- Webhook simulation (against the live deployed API) -----------------------
-# Signs + POSTs fixture-based webhook events via scripts/simulate_{sms,mql}.py.
-# Put your number in .env once (gitignored), then send messages inline:
-#   echo 'SIM_PHONE=+1XXXXXXXXXX' >> .env
-#   make sim-sms "Hello there"         # or:  make sim-sms MSG="Hello there"
-#   make sim-mql                       # create a HubSpot MQL lead profile
-# Override the number per-call with PHONE=+1...
-# NOTE: a live sim-sms makes the agent reply and dispatch a REAL text to PHONE.
-# Strip any surrounding quotes that `include .env` keeps literally (e.g. SIM_PHONE="+1...").
+# --- Webhook simulation against the live API (see docs/dev-tooling.md). A live sim-sms
+# sends a REAL text to PHONE. Set SIM_PHONE in .env or pass PHONE=+1... per call.
+# Strip quotes that `include .env` keeps literally (e.g. SIM_PHONE="+1...").
 PHONE ?= $(subst ',,$(subst ",,$(SIM_PHONE)))
-# Positional message: `make sim-sms "Hello"` — strip the target names, keep the rest.
+# Positional message: `make sim-sms "Hello"` — drop the target names, keep the rest.
 MSG     ?= $(filter-out sim-sms sim-mql,$(MAKECMDGOALS))
 SIM_SMS := uv run python tools/webhook_sim/sim_sms.py --phone "$(PHONE)"
 SIM_MQL := uv run python tools/webhook_sim/sim_mql.py --phone "$(PHONE)"

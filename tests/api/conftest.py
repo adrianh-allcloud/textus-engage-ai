@@ -48,29 +48,23 @@ def aws_env():
         events = boto3.client("events", region_name="us-east-1")
         events.create_event_bus(Name="test-bus")
 
-        # Clear the Powertools parameters cache so each test sees the seeded value.
-        # Also force-reset the Powertools SecretsProvider so it creates a new
-        # boto3 client bound to the moto mock (not a real-AWS client from a
-        # previous test run).
+        # Clear Powertools caches/provider so each test binds to the moto mock.
         from aws_lambda_powertools.utilities import parameters
         try:
             parameters.clear_caches()
         except Exception:
             pass
-        # Reset cached provider so it picks up the mocked boto3 client.
         try:
             from aws_lambda_powertools.utilities.parameters import secrets as _secrets_mod
             _secrets_mod._DEFAULT_PROVIDERS.clear()
         except Exception:
             pass
 
-        # Reset the lib.events module-level default client so it uses moto.
+        # Rebuild lib.events default client inside the mock context.
         import lib.events as _events_mod
         import importlib
-        # Rebuild the default client inside the mock context.
         _events_mod._default_client = boto3.client("events", region_name="us-east-1")
 
-        # Create DynamoDB tables for tool endpoint tests.
         ddb = boto3.resource("dynamodb", region_name="us-east-1")
         ddb.create_table(
             TableName="test-lead-profiles",
@@ -130,8 +124,7 @@ def aws_env():
 
 @pytest.fixture
 def client(aws_env):
-    # Patch lib.secrets to return the test secret directly, bypassing
-    # Powertools' caching layer which may hold a real-AWS boto3 client.
+    # Patch lib.secrets to return the test secret directly, bypassing Powertools caching.
     import lib.secrets as _secrets_mod
     import unittest.mock as mock
 
@@ -149,4 +142,4 @@ def _clear_dependency_overrides():
     from apps.api.main import app
     from apps.api.settings import get_secrets
     app.dependency_overrides.clear()
-    get_secrets.cache_clear()  # lru_cache holds the validated Secrets forever otherwise
+    get_secrets.cache_clear()  # lru_cache otherwise holds the validated Secrets forever

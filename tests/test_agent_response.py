@@ -1,9 +1,4 @@
-"""Tests for the agent's reply-text extraction.
-
-With extended thinking enabled, the model's final message content is
-[reasoningContent, text]. Only the text block may be sent to the lead — the
-reasoning block must never leak into the SMS.
-"""
+"""Tests for the agent's reply-text extraction (reasoning block must never leak)."""
 
 import sys
 from pathlib import Path

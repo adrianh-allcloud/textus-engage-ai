@@ -15,9 +15,7 @@ def test_get_secret_json_returns_parsed_dict():
 
 
 def test_get_secret_json_respects_max_age_default():
-    """The 300s TTL is the contract — handlers rely on values being fresh
-    enough that a rotation propagates within ~5 minutes. Don't change it
-    without considering the rotation SLA."""
+    """Default max_age is 300s (rotation SLA contract)."""
     from lib.secrets import get_secret_json
 
     with patch("lib.secrets.parameters.get_secret") as mock_get:

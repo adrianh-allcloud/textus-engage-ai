@@ -1,8 +1,4 @@
-"""Unit tests for the dispatch_messages handler.
-
-These tests don't hit AWS — they verify routing logic by mocking the
-external calls (TextUs HTTP, agent-worker Lambda invoke, DynamoDB).
-"""
+"""Unit tests for the dispatch_messages handler routing logic (external calls mocked)."""
 
 import json
 import os
@@ -94,9 +90,7 @@ def test_inbound_received_routes_to_agentcore(monkeypatch):
 
 
 def test_route_inbound_fires_async_worker_invoke(monkeypatch):
-    """Dispatcher must `lambda.invoke(InvocationType='Event', ...)` the
-    agent worker — not call AgentCore directly — so the DDB stream stays
-    unblocked by the slow synchronous Bedrock call."""
+    """Dispatcher async-invokes the agent worker (Event) rather than calling AgentCore directly."""
     from apps.lambdas.dispatch_messages import handler
 
     fake_invoke = MagicMock(return_value={"StatusCode": 202})

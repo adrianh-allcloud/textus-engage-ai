@@ -1,12 +1,4 @@
-"""Shared helpers for the webhook simulation scripts (simulate_sms / simulate_mql).
-
-Signing matches src/apps/api/auth.py:
-  TextUs   X-TextUs-Signature     = hex(HMAC-SHA256(secret, body))
-  HubSpot  X-HubSpot-Signature-v3 = base64(HMAC-SHA256(secret, body))
-
-The webhook POST body is the inner `detail` object of each tests/events fixture —
-the API's WebhookPublisher wraps that body as the EventBridge event `detail`.
-"""
+"""Shared helpers for the webhook simulation scripts (sim_sms / sim_mql)."""
 
 import base64
 import hashlib
@@ -20,11 +12,9 @@ from pathlib import Path
 import boto3
 import requests
 
-REPO_ROOT = Path(__file__).resolve().parents[2]  # tools/webhook_sim/ → repo root
+REPO_ROOT = Path(__file__).resolve().parents[2]
 FIXTURES = REPO_ROOT / "tests" / "events"
-# Sim-owned request bodies, decoupled from the tests/events fixtures so that
-# customizing a sim run (e.g. a real email for ZoomInfo matching) never alters
-# the inputs the unit tests assert against.
+# Sim-owned request bodies, decoupled from the tests/events fixtures.
 PAYLOADS = Path(__file__).resolve().parent / "payloads"
 
 DEFAULT_BASE_URL = "https://e66zq2om27.execute-api.us-east-1.amazonaws.com/v1"
@@ -33,7 +23,7 @@ DEFAULT_REGION = "us-east-1"
 
 
 def now_z() -> str:
-    """Current UTC time, Z-suffixed — the form TextUs sends."""
+    """Current UTC time, Z-suffixed (the form TextUs sends)."""
     return datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
 
@@ -43,17 +33,12 @@ def load_detail(fixture_name: str) -> dict:
 
 
 def load_payload(name: str) -> dict:
-    """Return the inner `detail` object from a sim-owned payload (tools/webhook_sim/payloads/).
-
-    Edit these freely for sim runs — they are independent of the test fixtures.
-    """
+    """Return the inner `detail` object from a sim-owned payload (tools/webhook_sim/payloads/)."""
     return json.loads((PAYLOADS / name).read_text())["detail"]
 
 
 def build_textus_body(phone: str, message: str) -> dict:
-    """TextUs inbound-SMS `detail` with the given phone as lead_id and a fresh
-    message id so each turn's [id, status] idempotency key is unique. direction
-    'in' normalizes to inbound so the agent responds."""
+    """TextUs inbound-SMS `detail` with the given phone as lead_id and a fresh message id."""
     detail = load_detail("textus_sms_inbound.json")
     now = now_z()
 
@@ -109,8 +94,7 @@ def require_e164(parser, phone: str) -> None:
 
 def send_webhook(*, label: str, url: str, header: str, body: dict, secret: str,
                  signer, marker: str, dry_run: bool, quiet: bool = False) -> int:
-    """Sign and POST one webhook. Serialize once and sign the exact bytes sent.
-    Returns a process exit code (0 = accepted). quiet suppresses all stdout."""
+    """Sign and POST one webhook; returns an exit code (0 = accepted). quiet suppresses stdout."""
     body_bytes = json.dumps(body, separators=(",", ":")).encode()
     sig = signer(body_bytes, secret)
 

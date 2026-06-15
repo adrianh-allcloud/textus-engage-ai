@@ -34,8 +34,7 @@ def test_message_id_defaults_to_uuid():
         status=Status.RECEIVED,
         body="hello",
     )
-    # uuid4() formatted string — 36 chars with 4 hyphens. Note this is
-    # the internal `message_id`, NOT `textus_message_id` (TextUs's id).
+    # internal message_id is a uuid4 string, not textus_message_id
     assert isinstance(msg.message_id, str)
     assert len(msg.message_id) == 36
     assert msg.message_id.count("-") == 4
@@ -52,8 +51,7 @@ def test_message_outbound_scheduled_with_next_schedules():
         next_schedules=[t2],
     )
     assert msg.status == "scheduled"
-    # For status=scheduled rows, `timestamp` IS the planned-send moment;
-    # there is no separate scheduled_at column.
+    # for scheduled rows, timestamp is the planned-send moment
     assert msg.timestamp == "2026-05-13T09:00:00.000000+0000"
     assert msg.next_schedules == [t2]
 

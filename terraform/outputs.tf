@@ -1,6 +1,4 @@
-###############################################################################
 # Outputs — routed through module stacks
-###############################################################################
 
 output "api_url" {
   description = "API Gateway base URL for all API endpoints (webhooks + agent tools)"
@@ -67,7 +65,7 @@ output "ssm_parameters" {
   }
 }
 
-# --- AgentCore Runtime (proxied from root-level module.agentcore_runtime) ---
+# AgentCore Runtime
 output "agentcore_runtime_id" { value = module.agentcore_runtime.runtime_id }
 output "agentcore_runtime_arn" { value = module.agentcore_runtime.runtime_arn }
 output "agentcore_runtime_version" { value = module.agentcore_runtime.runtime_version }

@@ -16,7 +16,6 @@ QUERY_LIMIT = 100  # cap per run; if the backlog is bigger, the next 1-minute ru
 @logger.inject_lambda_context
 @tracer.capture_lambda_handler
 def handler(_event, _context):
-    # Lambda signature requires (event, context); this handler is a pure tick.
     now_str = now_iso()
 
     flipped = 0

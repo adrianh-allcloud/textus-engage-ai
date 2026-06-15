@@ -21,11 +21,7 @@ class StatusIndex(GlobalSecondaryIndex):
 
 
 class Lead(Model):
-    """Lead profile.
-
-    Status values: "MQL" | "SQL" | "SAL" | "DISQUALIFIED" (free-form string;
-    business rules in callers).
-    """
+    """Lead profile. Status is a free-form string ("MQL"|"SQL"|"SAL"|"DISQUALIFIED")."""
 
     class Meta:
         table_name = os.environ.get("LEAD_PROFILES_TABLE", "lead_profiles-placeholder")
@@ -42,9 +38,7 @@ class Lead(Model):
     source = UnicodeAttribute(null=True)
     created_at = UTCDateTimeAttribute(null=True)
     updated_at = UTCDateTimeAttribute()
-    # enrichment_data stored as JSON string for backward-compat with raw-boto3
-    # rows already in DynamoDB (MapAttribute would break deserialization of
-    # existing rows that stored json.dumps output).
+    # JSON string, not MapAttribute, for backward-compat with raw-boto3 rows (see docs/implementation-notes.md).
     enrichment_data = UnicodeAttribute(null=True)
     enrichment_status = UnicodeAttribute(null=True)
     qualification = MapAttribute(null=True)

@@ -21,7 +21,6 @@ logger = Logger()
 tracer = Tracer()
 
 http = urllib3.PoolManager()
-# secrets are read on-demand via lib.secrets.get_secret_json
 lambda_client = boto3.client("lambda")
 
 
@@ -42,8 +41,7 @@ def handler(event, _context):
             if sequence_number:
                 failures.append({"itemIdentifier": sequence_number})
             else:
-                # Defensive: if we can't isolate the failing record, fail
-                # the whole batch so the ESM can bisect/retry/DLQ.
+                # Can't isolate the failing record; fail the whole batch.
                 raise
     return {"batchItemFailures": failures}
 
@@ -72,8 +70,7 @@ def _process(pipe_event: dict) -> None:
 
 
 def _send_outbound(lead_id: str, message_id: str) -> None:
-    # Refetch the row to (a) read the current typed state, and (b) provide
-    # idempotency — if status has already moved past `sending`, skip.
+    # Refetch for current typed state and idempotency; skip if past `sending`.
     msg = Message.get(lead_id, message_id)
     if msg.status != Status.SENDING:
         logger.info(
@@ -110,11 +107,7 @@ def _send_outbound(lead_id: str, message_id: str) -> None:
             data = json.loads(resp.data.decode())
         except json.JSONDecodeError:
             data = {}
-        # Overwrite timestamp with the actual send moment — for scheduled
-        # rows it was previously the planned-send time; now that the
-        # message is on the wire, set it to the real send instant so
-        # the conversation timeline (lead-timestamp-index GSI) reflects
-        # when the recipient actually saw the message.
+        # Overwrite timestamp with the actual send instant for the timeline GSI.
         msg.update(actions=[
             Message.status.set(data.get("deliveryState", Status.SENT)),
             Message.textus_message_id.set(data.get("id", "")),

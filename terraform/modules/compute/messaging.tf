@@ -1,11 +1,5 @@
-###############################################################################
-# Scheduler poller Lambda
-#
-# EventBridge Schedule (rate=1 minute)
-#   ──► scheduler_poller Lambda
-#       ──► flips scheduled rows whose timestamp <= now to sending
-#           (then DDB stream carries them through the dispatcher path)
-###############################################################################
+# Scheduler poller Lambda — EventBridge (rate=1m) flips due scheduled rows to
+# sending; the DDB stream then carries them through the dispatcher path.
 
 data "aws_iam_policy_document" "scheduler_poller" {
   statement {
@@ -48,9 +42,7 @@ module "scheduler_poller" {
   inline_policy_json = data.aws_iam_policy_document.scheduler_poller.json
 }
 
-#############################################
 # EventBridge Schedule → scheduler poller lambda
-#############################################
 
 resource "aws_iam_role" "scheduler_invoke_lambda" {
   name = "${var.project_name}-scheduler-invoke-lambda"

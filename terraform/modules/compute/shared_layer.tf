@@ -1,17 +1,5 @@
-###############################################################################
-# Shared Lambda Layer — lib/schemas pynamodb models + pynamodb runtime.
-#
-# Build pipeline:
-#   1. Out-of-band: `scripts/build-shared-layer.sh` produces
-#      `terraform/.terraform/shared-schemas-layer.zip`.
-#   2. This resource publishes the zip as a new layer version.
-#   3. Each lambda in ingestion.tf / integration.tf adds
-#      `local.shared_schemas_layer_arn` to its `layers` input.
-#
-# IMPORTANT: re-run scripts/build-shared-layer.sh whenever the lib/schemas
-# package or pynamodb pin changes. The source_code_hash on filebase64sha256()
-# causes terraform plan to detect the new zip and publish a new layer version.
-###############################################################################
+# Shared Lambda Layer — lib/schemas pynamodb models.
+# Re-run scripts/build-shared-layer.sh when lib/schemas or the pynamodb pin changes.
 
 locals {
   shared_layer_zip = "${path.root}/.terraform/shared-schemas-layer.zip"

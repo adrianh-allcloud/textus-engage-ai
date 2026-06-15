@@ -1,16 +1,7 @@
-###############################################################################
-# AgentCore runtime module
-#
-# Owns the full agent-image build + runtime stack: ECR repository, S3 source
-# bucket, CodeBuild project (ARM64), agent execution IAM role, CodeBuild IAM
-# role, and the AgentCore runtime itself. Caller provides the zipped build
-# context (Dockerfile + uv project files + agent package) via
-# `source_archive_path` and the helper script to drive CodeBuild.
-###############################################################################
+# AgentCore runtime module — ECR, S3 source bucket, CodeBuild (ARM64),
+# agent + CodeBuild IAM roles, and the AgentCore runtime.
 
-#############################################
 # ECR
-#############################################
 
 resource "aws_ecr_repository" "agent" {
   name                 = "${var.name_prefix}-${var.ecr_repository_name}"
@@ -46,9 +37,7 @@ resource "aws_ecr_lifecycle_policy" "agent" {
   })
 }
 
-#############################################
 # S3 source bucket
-#############################################
 
 resource "aws_s3_bucket" "agent_source" {
   bucket        = "${var.name_prefix}-agent-source-${var.account_id}"
@@ -88,9 +77,7 @@ resource "aws_s3_object" "agent_source" {
   })
 }
 
-#############################################
 # CodeBuild IAM
-#############################################
 
 resource "aws_iam_role" "image_build" {
   name = "${var.name_prefix}-codebuild-role"
@@ -159,9 +146,7 @@ resource "aws_iam_role_policy" "image_build" {
   })
 }
 
-#############################################
 # CodeBuild project
-#############################################
 
 resource "aws_codebuild_project" "agent_image" {
   name          = "${var.name_prefix}-${var.ecr_repository_name}-build"
@@ -224,11 +209,8 @@ resource "aws_codebuild_project" "agent_image" {
   })
 }
 
-# CodeBuild does not auto-start when its source location changes. The
-# project's `source.location` includes the MD5 in the key, so Terraform
-# tracks the source change in plan, but actually running a build requires
-# this null_resource. The trigger set is what actually rebuilds the image
-# when source changes; do not delete it as "redundant".
+# CodeBuild does not auto-start on source change; this null_resource drives the
+# build. The trigger set is load-bearing — do not delete it as "redundant".
 resource "null_resource" "trigger_build" {
   triggers = {
     build_project   = aws_codebuild_project.agent_image.id
@@ -249,9 +231,7 @@ resource "null_resource" "trigger_build" {
   ]
 }
 
-#############################################
 # Agent execution IAM
-#############################################
 
 resource "aws_iam_role" "agent_execution" {
   name = "${var.name_prefix}-agent-execution-role"
@@ -278,12 +258,7 @@ resource "aws_iam_role" "agent_execution" {
   })
 }
 
-# AWS-managed BedrockAgentCoreFullAccess + the inline AgentCoreExecutionPolicy
-# below intentionally overlap. The managed policy is required by AWS for the
-# agent to assume its execution role correctly; the inline policy adds the
-# repo-scoped ECR / Bedrock model / X-Ray permissions needed at runtime.
-# Removing either may break the runtime — keep both and rely on AWS to scope
-# the managed policy at the AgentCore service boundary.
+# Managed policy + inline policy below intentionally overlap; both are required — keep both.
 resource "aws_iam_role_policy_attachment" "agent_execution_managed" {
   role       = aws_iam_role.agent_execution.name
   policy_arn = "arn:aws:iam::aws:policy/BedrockAgentCoreFullAccess"
@@ -352,19 +327,13 @@ resource "aws_iam_role_policy" "agent_execution" {
           "bedrock:InvokeModelWithResponseStream",
           "bedrock:Converse",
           "bedrock:ConverseStream",
-          # Strands calls CountTokens against the inference profile to track
-          # context-window usage before each model call. Without this the
-          # agent fails with AccessDeniedException before invoking the model.
+          # Required: Strands calls CountTokens before each model call.
           "bedrock:CountTokens",
         ]
         Resource = "*"
       },
       {
-        # Required because Bedrock validates the model's Marketplace
-        # subscription on each Converse/InvokeModel call against the caller
-        # role. Without these the runtime hits "AccessDeniedException ...
-        # aws-marketplace:ViewSubscriptions, aws-marketplace:Subscribe".
-        # See https://docs.aws.amazon.com/bedrock/latest/userguide/model-access-permissions.html
+        # Required: Bedrock validates the model's Marketplace subscription on each model call.
         Sid    = "BedrockMarketplaceSubscriptionChecks"
         Effect = "Allow"
         Action = [
@@ -391,9 +360,7 @@ resource "aws_iam_role_policy" "agent_execution" {
   })
 }
 
-#############################################
 # AgentCore runtime
-#############################################
 
 resource "aws_bedrockagentcore_agent_runtime" "this" {
   agent_runtime_name = var.agent_name

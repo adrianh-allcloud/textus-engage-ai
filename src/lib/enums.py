@@ -7,16 +7,7 @@ class Direction:
 
 
 class Status:
-    """Lifecycle state of a message.
-
-    Outbound:
-        scheduled -> sending -> sent -> delivered
-                              -> rejected | failed
-        scheduled -> cancelled
-
-    Inbound:
-        received  (terminal)
-    """
+    """Lifecycle state of a message (see docs/implementation-notes.md)."""
 
     # Outbound
     SCHEDULED = "scheduled"

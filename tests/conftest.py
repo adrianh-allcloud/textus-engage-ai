@@ -1,14 +1,4 @@
-"""
-Shared pytest fixtures for Lambda handler tests.
-
-Uses moto to mock DynamoDB + EventBridge so the @idempotent decorator works
-normally against a mock persistence table. Each test gets a fresh AWS
-environment via the `aws_env` fixture (autouse).
-
-Environment variables are set BEFORE any handler module is imported so that
-module-level `boto3.resource()` / `os.environ[...]` calls bind to moto's
-mocked clients rather than a real AWS endpoint.
-"""
+"""Shared pytest fixtures (moto-mocked AWS) for Lambda handler tests."""
 
 import importlib
 import json
@@ -165,12 +155,7 @@ def _create_ssm_param():
 
 
 def _load_handler(lambda_name: str):
-    """
-    Load a Lambda handler module from lambdas/<name>/handler.py.
-
-    Forces a fresh import so module-level boto3 resources bind to the
-    current moto-mocked clients (not a resource cached from a prior test).
-    """
+    """Load lambdas/<name>/handler.py with a fresh import (binds to moto clients)."""
     module_name = f"handler_{lambda_name}"
     sys.modules.pop(module_name, None)
 
@@ -193,12 +178,7 @@ def _load_handler(lambda_name: str):
 
 @pytest.fixture
 def aws_env():
-    """
-    Spin up a fresh moto AWS environment with all tables and the event bus.
-
-    Yields a dict with `dynamodb`, `events`, and table-handle shortcuts so
-    tests can read back what the handler wrote.
-    """
+    """Fresh moto AWS environment; yields clients + table handles for assertions."""
     _set_aws_env()
     with mock_aws():
         _create_dynamodb_tables()
@@ -206,8 +186,7 @@ def aws_env():
         _create_secret()
         _create_ssm_param()
 
-        # Clear any cached parameters from a prior test so this test sees
-        # the freshly mocked Secrets Manager / SSM values.
+        # Clear cached parameters so this test sees the freshly mocked values.
         from aws_lambda_powertools.utilities import parameters
         parameters.clear_caches()
 

@@ -23,8 +23,7 @@ def test_build_textus_body_substitutes_phone_and_randomizes_id():
 
 
 def test_sim_mql_build_body_substitutes_phone_and_reads_sim_payload():
-    """sim_mql builds from its OWN committed payload (decoupled from the
-    tests/events fixture), substitutes the phone, and randomizes vid/objectId."""
+    """sim_mql builds from its own committed payload, substituting phone and randomizing vid/objectId."""
     import json
 
     import sim_common

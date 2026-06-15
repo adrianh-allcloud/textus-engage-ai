@@ -8,7 +8,6 @@ from .services.hubspot import HubspotService
 from .services.webhook_publisher import WebhookPublisher
 from .settings import get_secrets, settings
 
-# Single PoolManager shared across services within a warm Lambda container.
 _http = urllib3.PoolManager()
 
 

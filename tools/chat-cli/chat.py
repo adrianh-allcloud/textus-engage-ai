@@ -1,10 +1,6 @@
 #!/usr/bin/env python3
 """Real-time CLI chat with the deployed lead-qualification agent.
 
-Each turn POSTs a signed TextUs inbound webhook (reusing tools/webhook_sim) and
-captures the agent's reply off the messages DynamoDB Stream. Continues the
-conversation history for the chat phone; --fresh purges it first.
-
 WARNING: every turn sends a REAL SMS to the chat phone via dispatch-messages.
 
 Examples:
@@ -27,7 +23,7 @@ from rich.console import Console
 from rich.panel import Panel
 from rich.text import Text
 
-REPO_ROOT = Path(__file__).resolve().parents[2]  # tools/chat-cli/ → repo root
+REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "tools" / "webhook_sim"))
 import sim_common as C  # noqa: E402
 
@@ -42,7 +38,7 @@ console = Console()
 
 
 def parse_command(line: str):
-    """Map a raw input line to (kind, arg). kind in {turn,noop,fresh,history,help,quit}."""
+    """Map a raw input line to (kind, arg); kind in {turn,noop,fresh,history,help,quit}."""
     s = line.strip()
     if not s:
         return ("noop", "")
@@ -88,7 +84,7 @@ def purge(region, table, lead_id):
 
 
 def _bubble(body, *, title, title_align, border, subtitle=None):
-    """A rounded chat bubble sized to its content (so multi-line stays grouped)."""
+    """A rounded chat bubble sized to its content."""
     return Panel(
         Text(body or "", style="white"),
         title=title, title_align=title_align,
@@ -98,23 +94,20 @@ def _bubble(body, *, title, title_align, border, subtitle=None):
 
 
 def _erase_input(typed, prompt_width=2):
-    """Erase the terminal's echo of the just-entered line(s) so we can replace it
-    with a rendered bubble. No-op when not attached to a real terminal."""
+    """Erase the terminal echo of the just-entered line(s); no-op without a real terminal."""
     if not console.is_terminal:
         return
     width = console.width or 80
-    rows = max(1, -(-(prompt_width + len(typed)) // width))  # ceil division
+    rows = max(1, -(-(prompt_width + len(typed)) // width))
     console.file.write("\r" + "\x1b[1A\x1b[2K" * rows)
     console.file.flush()
 
 
 def show_inbound(body):
-    # Your messages: right-aligned cyan bubble.
     console.print(Align.right(_bubble(body, title="you", title_align="right", border="cyan")))
 
 
 def show_agent(body, ts):
-    # Agent messages: left-aligned magenta bubble with a time subtitle.
     when = ts[11:16] if ts else None
     console.print(_bubble(body, title="🤖", title_align="left", border="magenta", subtitle=when))
 
@@ -143,7 +136,7 @@ def wait_for_reply(reader, seen, timeout=90.0):
                 break
     if ev:
         show_agent(ev.body, ev.timestamp)
-        # Drain any further replies already queued for this turn (multi-part).
+        # Drain further queued replies for this turn (multi-part).
         while True:
             try:
                 extra = reader.events.get_nowait()
@@ -214,7 +207,6 @@ def main():
                 render_history(args.region, args.table, args.phone,
                                int(arg) if arg.isdigit() else args.history)
                 continue
-            # chat turn — clear the raw typed echo, then show it as a right bubble.
             _erase_input(line)
             show_inbound(arg)
             body = C.build_textus_body(args.phone, arg)
