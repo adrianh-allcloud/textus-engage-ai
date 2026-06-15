@@ -22,6 +22,24 @@ def test_build_textus_body_substitutes_phone_and_randomizes_id():
     assert a["message"]["id"] != b["message"]["id"]
 
 
+def test_sim_mql_build_body_substitutes_phone_and_reads_sim_payload():
+    """sim_mql builds from its OWN committed payload (decoupled from the
+    tests/events fixture), substitutes the phone, and randomizes vid/objectId."""
+    import json
+
+    import sim_common
+    import sim_mql
+
+    body = sim_mql.build_body("+19998887777")
+    assert body["properties"]["phone"]["value"] == "+19998887777"
+    assert body["vid"] == body["objectId"]
+    assert 1_000_000 <= body["vid"] < 10_000_000
+
+    # It reads the sim-owned payload, not the shared test fixture.
+    payload = json.loads((sim_common.PAYLOADS / "hubspot_mql.json").read_text())["detail"]
+    assert body["properties"]["email"]["value"] == payload["properties"]["email"]["value"]
+
+
 def test_send_webhook_quiet_dry_run_is_silent(capsys):
     from sim_common import send_webhook, sign_hex
 

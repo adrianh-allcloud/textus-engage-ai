@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """Simulate a signed HubSpot MQL webhook against the deployed API → creates a lead profile.
 
-Builds the body from tests/events/hubspot_mql_webhook.json, substitutes the target
-phone (the canonical lead_id), randomizes vid/objectId so the vid-based idempotency
-key is fresh each run, HMAC-signs the exact bytes, and POSTs to /webhooks/hubspot.
+Builds the body from tools/webhook_sim/payloads/hubspot_mql.json (a sim-owned payload,
+independent of the test fixtures — edit it freely, e.g. a real email for ZoomInfo
+matching), substitutes the target phone (the canonical lead_id), randomizes vid/objectId
+so the vid-based idempotency key is fresh each run, HMAC-signs the exact bytes, and POSTs
+to /webhooks/hubspot.
 
 Examples:
   python tools/webhook_sim/sim_mql.py --phone +1XXXXXXXXXX
@@ -18,7 +20,7 @@ import sim_common as C
 
 def build_body(phone: str) -> dict:
     """HubSpot MQL detail: lead_id is properties.phone.value; vid/objectId randomized."""
-    detail = C.load_detail("hubspot_mql_webhook.json")
+    detail = C.load_payload("hubspot_mql.json")
     vid = _secrets.randbelow(9_000_000) + 1_000_000
     detail["vid"] = vid
     detail["objectId"] = vid

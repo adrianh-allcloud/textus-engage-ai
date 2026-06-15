@@ -8,7 +8,9 @@ tools/
 ├── webhook_sim/                  # fire signed webhooks at the live API
 │   ├── sim_common.py
 │   ├── sim_sms.py
-│   └── sim_mql.py
+│   ├── sim_mql.py
+│   └── payloads/                 # sim-owned request bodies (edit freely; not test inputs)
+│       └── hubspot_mql.json
 ├── chat-cli/                     # live REPL chat with the deployed agent
 │   ├── chat.py
 │   └── stream_reader.py
@@ -38,13 +40,18 @@ tools/
 
 ## Webhook simulators
 
-Sign fixture-based payloads exactly how the API verifies them
+Sign payloads exactly how the API verifies them
 (`tools/webhook_sim/sim_common.py` mirrors `src/apps/api/auth.py`):
 
-| Source | Signature | Fixture |
+| Source | Signature | Payload |
 |--------|-----------|---------|
 | TextUs | `X-TextUs-Signature` = hex HMAC-SHA256 | `tests/events/textus_sms_inbound.json` |
-| HubSpot | `X-HubSpot-Signature-v3` = base64 HMAC-SHA256 | `tests/events/hubspot_mql_webhook.json` |
+| HubSpot | `X-HubSpot-Signature-v3` = base64 HMAC-SHA256 | `tools/webhook_sim/payloads/hubspot_mql.json` |
+
+The HubSpot MQL body is a **sim-owned payload** (`tools/webhook_sim/payloads/`),
+deliberately separate from the `tests/events/` fixtures — edit it freely (e.g. a
+real email so ZoomInfo enrichment matches) without affecting the unit tests. The
+phone is always overridden by `--phone` / `SIM_PHONE`.
 
 Idempotency keys are randomized per run (TextUs `message.id`, HubSpot `vid`) so
 repeated runs are each processed rather than deduped.

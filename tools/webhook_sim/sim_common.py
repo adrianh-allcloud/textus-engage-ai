@@ -22,6 +22,10 @@ import requests
 
 REPO_ROOT = Path(__file__).resolve().parents[2]  # tools/webhook_sim/ → repo root
 FIXTURES = REPO_ROOT / "tests" / "events"
+# Sim-owned request bodies, decoupled from the tests/events fixtures so that
+# customizing a sim run (e.g. a real email for ZoomInfo matching) never alters
+# the inputs the unit tests assert against.
+PAYLOADS = Path(__file__).resolve().parent / "payloads"
 
 DEFAULT_BASE_URL = "https://e66zq2om27.execute-api.us-east-1.amazonaws.com/v1"
 DEFAULT_SECRET_NAME = "textus-lead-qual/api-keys"
@@ -36,6 +40,14 @@ def now_z() -> str:
 def load_detail(fixture_name: str) -> dict:
     """Return the inner `detail` object from a tests/events fixture."""
     return json.loads((FIXTURES / fixture_name).read_text())["detail"]
+
+
+def load_payload(name: str) -> dict:
+    """Return the inner `detail` object from a sim-owned payload (tools/webhook_sim/payloads/).
+
+    Edit these freely for sim runs — they are independent of the test fixtures.
+    """
+    return json.loads((PAYLOADS / name).read_text())["detail"]
 
 
 def build_textus_body(phone: str, message: str) -> dict:

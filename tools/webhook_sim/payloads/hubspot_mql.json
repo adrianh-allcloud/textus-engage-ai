@@ -1,0 +1,32 @@
+{
+  "source": "textus.webhook",
+  "detail-type": "hubspot.mql.received",
+  "detail": {
+    "vid": 12345,
+    "objectId": 12345,
+    "properties": {
+      "email": {"value": "jane.doe@acmecorp.com"},
+      "firstname": {"value": "Jane"},
+      "lastname": {"value": "Doe"},
+      "company": {"value": "Acme Corp"},
+      "phone": {"value": "+13035551234"},
+      "hs_analytics_source": {"value": "PAID_SEARCH"},
+      "utm_source": {"value": "google"},
+      "utm_medium": {"value": "cpc"},
+      "utm_campaign": {"value": "q2-sms-platform"},
+      "utm_content": {"value": "cta_banner_top"},
+      "utm_term": {"value": "sms for sales team"},
+      "lifecyclestage": {"value": "marketingqualifiedlead"},
+      "hs_lead_status": {"value": "NEW"}
+    },
+    "formSubmissions": [
+      {
+        "formId": "abc-123",
+        "title": "Request a Demo",
+        "submittedAt": 1711900800000
+      }
+    ],
+    "subscriptionType": "contact.creation",
+    "eventId": "evt_hubspot_001"
+  }
+}
