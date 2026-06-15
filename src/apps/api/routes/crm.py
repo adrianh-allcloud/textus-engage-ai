@@ -1,4 +1,4 @@
-"""CRM (HubSpot) integration route — the API is the credential boundary for HubSpot writes (see docs/implementation-notes.md)."""
+"""CRM (HubSpot) integration route — the API is the credential boundary for HubSpot writes (see docs/decisions.md §8)."""
 
 from typing import Annotated
 

@@ -35,7 +35,7 @@ _DIRECTION_MAP = {
     "outgoing":  "outbound",
 }
 
-# Hash on (message_id, status) so each state transition is processed once; 24h TTL (see docs/implementation-notes.md).
+# Hash on (message_id, status) so each state transition is processed once; 24h TTL (see docs/decisions.md §3).
 idempotency_config = IdempotencyConfig(
     event_key_jmespath='[detail.message."id", detail.message.status]',
     expires_after_seconds=86400,
@@ -78,7 +78,7 @@ def handler(event, context):
     # Phone (E.164) is the canonical lead_id — same value HubSpot MQL events use.
     lead_id = lead_phone
 
-    # Outbound delivery callbacks update the originating row in place; no new row, no publish (see docs/implementation-notes.md).
+    # Outbound delivery callbacks update the originating row in place; no new row, no publish (see docs/integrations.md).
     normalized_direction = _DIRECTION_MAP.get(direction, direction)
     if normalized_direction == "outbound":
         if not message_id:

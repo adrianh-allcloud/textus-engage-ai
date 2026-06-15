@@ -38,7 +38,7 @@ class Lead(Model):
     source = UnicodeAttribute(null=True)
     created_at = UTCDateTimeAttribute(null=True)
     updated_at = UTCDateTimeAttribute()
-    # JSON string, not MapAttribute, for backward-compat with raw-boto3 rows (see docs/implementation-notes.md).
+    # JSON string, not MapAttribute, for backward-compat with raw-boto3 rows (see docs/integrations.md).
     enrichment_data = UnicodeAttribute(null=True)
     enrichment_status = UnicodeAttribute(null=True)
     qualification = MapAttribute(null=True)

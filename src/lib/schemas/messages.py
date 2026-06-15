@@ -1,4 +1,4 @@
-"""Message model — backs the `messages` DynamoDB table (see docs/implementation-notes.md)."""
+"""Message model — backs the `messages` DynamoDB table (see docs/system-architecture.md)."""
 
 import os
 import uuid
@@ -49,7 +49,7 @@ class Message(Model):
         table_name = os.environ.get("MESSAGES_TABLE", "messages-placeholder")
         region = os.environ.get("AWS_REGION", "us-east-1")
 
-    # Composite primary key; message_id is an opaque UUID4 (see docs/implementation-notes.md).
+    # Composite primary key; message_id is an opaque UUID4 (see docs/system-architecture.md).
     lead_id = UnicodeAttribute(hash_key=True)
     message_id = UnicodeAttribute(range_key=True, default=lambda: str(uuid.uuid4()))
 

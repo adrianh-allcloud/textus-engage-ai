@@ -82,24 +82,34 @@ sends. Auth: bearer token (`textus_api_key`); the account is addressed by
 
 ## ZoomInfo
 
-Lead enrichment, triggered by the `lead.created` event (`enrich_lead`). Auth:
-username/password (`zoominfo_username` / `zoominfo_password`) exchanged for a JWT.
+Lead enrichment, triggered by the `lead.created` event (`enrich_lead`). Auth is
+**PKI**: the account is provisioned with `zoominfo_client_id` +
+`zoominfo_private_key` (and `zoominfo_username`), not a password.
 
-- **Authenticate:** `POST {zoominfo_base_url}/authenticate`
-  `{"username","password"}` → `{"jwt": ...}`. The JWT (valid ~60 min) is cached
-  ~55 min across warm invocations.
+- **Authenticate (PKI):** self-sign a short-lived RS256 client JWT (claims
+  `aud=enterprise_api`, `iss=api-client@zoominfo.com`, `username`, `client_id`,
+  ~5-min expiry) and present it as `Authorization: Bearer <client_jwt>` to
+  `POST {zoominfo_base_url}/authenticate` → `{"jwt": <access_token>}`. The access
+  token (valid ~60 min) is cached ~55 min across warm invocations. A failed
+  auth/enrich surfaces ZoomInfo's response body in the error (not just the status).
 - **Contact enrich:** `POST /enrich/contact`
-  `{"matchPersonInput":[{"emailAddress": <email>}], "outputFields":[...]}`
-  → first match in `data[]`. Output fields include name, email, phone, jobTitle,
-  managementLevel, company, location, linkedInUrl.
+  `{"matchPersonInput":[{"emailAddress": <email>}], "outputFields":[...]}`.
 - **Company enrich:** `POST /enrich/company`
-  `{"matchCompanyInput":[{"companyId": <id>}], "outputFields":[...]}` using the
-  `companyId` from the contact result. Output fields include name, website,
-  revenue, employeeCount, industry, location.
-- Result is stored on the lead as `enrichment_data` (JSON) with
-  `enrichment_status` (`completed` / `skipped_no_email` / `failed`). Enrichment
-  is **non-blocking** for the SMS flow — a lead with no email is skipped; auth or
-  HTTP errors mark `failed` without halting qualification.
+  `{"matchCompanyInput":[{"companyId": <id>}], "outputFields":[...]}`, where
+  `companyId` is **nested** under the contact record's `company.id` (no top-level
+  field).
+- **Output fields must exclude tier-disallowed fields** or ZoomInfo 400s the
+  whole request: contact `linkedInUrl`; company `industry`, `subIndustry`,
+  `founded`.
+- **Response shape:** the matched record is nested at `data.result[0].data[0]`.
+- Result is stored on the lead as `enrichment_data` — a **JSON string** (not a
+  pynamodb `MapAttribute`, for backward-compat with existing raw-boto3 rows) —
+  with `enrichment_status` (`completed` / `skipped_no_email` / `failed`).
+  Enrichment is **non-blocking**: a lead with no email is skipped; auth/HTTP
+  errors mark `failed` without halting qualification. The curated firmographics
+  (company size, revenue — in **thousands of USD** — and location; contact
+  title/seniority) are surfaced into the agent's prompt — see
+  [decisions.md](decisions.md) §7.
 
 ---
 
@@ -117,7 +127,7 @@ All credentials are JSON fields in the Secrets Manager secret
 | `textus_account_slug` | TextUs send (account path) |
 | `textus_webhook_secret` | TextUs inbound HMAC verification |
 | `agent_api_key` | Agent → API auth for `/crm` |
-| `zoominfo_username` / `zoominfo_password` | ZoomInfo enrichment |
+| `zoominfo_username` / `zoominfo_client_id` / `zoominfo_private_key` | ZoomInfo PKI enrichment |
 
 Populate after the first deploy (see the README "Populate secrets" step);
 Terraform ignores subsequent `secret_string` changes so applies don't clobber

@@ -185,9 +185,16 @@ flowchart LR
   HubSpot's `vid` is kept as `hubspot_vid` for cross-reference.
 - **Messages** (`lead_id` + `message_id`): GSIs `lead-timestamp-index`
   (lead_id+timestamp, ALL), `scheduled-send-index` (status+timestamp, KEYS_ONLY),
-  `textus-message-id-index` (KEYS_ONLY); stream `NEW_AND_OLD_IMAGES`.
+  `textus-message-id-index` (KEYS_ONLY); stream `NEW_AND_OLD_IMAGES`. `message_id`
+  is an opaque UUID4 (distinct from `textus_message_id`); `timestamp` is
+  **polymorphic** — received-time for inbound, planned-send for scheduled,
+  actual-send for sent/delivered (the dispatcher overwrites it on a successful
+  TextUs call).
 - **LeadProfiles** (`lead_id`), **Sessions** (`session_id`, 24h TTL),
   **DecisionLogs**, **Idempotency** (`id`, TTL `expiration`).
+- **Datetimes** are stored as `%Y-%m-%dT%H:%M:%S.%f+0000` strings; pynamodb
+  requires the literal `+0000`. `lib.time.FlexibleUTCDateTimeAttribute` also reads
+  ISO variants (`Z`, `+00:00`) so existing rows self-heal on update.
 
 ## API surface (`src/apps/api`)
 
@@ -200,5 +207,4 @@ context in-process and never sends SMS directly).
 
 - [decisions.md](decisions.md) — architecture decisions (identity, idempotency, agent framework, KB chunking, …).
 - [integrations.md](integrations.md) — HubSpot / TextUs / ZoomInfo technical reference + secrets.
-- [implementation-notes.md](implementation-notes.md) — code-level rationale extracted from inline comments.
 - [dev-tooling.md](dev-tooling.md) — webhook simulators, chat-cli, KB pipeline.

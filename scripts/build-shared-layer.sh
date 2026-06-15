@@ -13,7 +13,7 @@ echo "==> Cleaning staging dir: $STAGING_DIR"
 rm -rf "$STAGING_DIR"
 mkdir -p "$STAGING_DIR/python"
 
-# pyjwt[crypto] rides the shared layer (used by enrich_lead's PKI auth); see docs/implementation-notes.md.
+# pyjwt[crypto] rides the shared layer (used by enrich_lead's PKI auth).
 echo "==> Installing pynamodb + pyjwt[crypto] (linux wheels, py3.12) into staging"
 uv pip install pynamodb 'pyjwt[crypto]' \
   --target "$STAGING_DIR/python" \

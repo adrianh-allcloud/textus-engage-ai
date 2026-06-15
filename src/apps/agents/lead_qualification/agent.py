@@ -14,7 +14,7 @@ from lib.time import now_iso
 from apps.agents.lead_qualification.services.lead_context import curate_enrichment
 from apps.agents.lead_qualification.tools import build_tools
 
-# Regional inference profile (not global.*) + extended thinking; see docs/implementation-notes.md.
+# Regional inference profile (not global.*) + extended thinking; see docs/decisions.md §7.
 MODEL_ID = "us.anthropic.claude-haiku-4-5-20251001-v1:0"
 THINKING_BUDGET_TOKENS = 1024
 MAX_TOKENS = 2048  # must exceed the thinking budget

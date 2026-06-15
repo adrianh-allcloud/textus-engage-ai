@@ -45,7 +45,8 @@ which is unique per delivery and would defeat dedup).
 - `ingest_sms`: `[detail.message."id", detail.message.status]` — each
   delivery-status transition processes once; true retries dedup.
 
-24h TTL on the `Idempotency` table covers both providers' retry windows.
+24h TTL on the `Idempotency` table covers both providers' retry windows
+(HubSpot retries ~10× over ~10h; TextUs retries for 12h on a 504).
 
 ## 4. Async failure → SQS DLQs
 
@@ -65,6 +66,15 @@ The agent is driven off the **Messages DynamoDB Stream**, not a direct event.
 
 `agent_worker` calls the AgentCore runtime; the agent's reply is written back as
 an `OUTBOUND + SENDING` row, which the stream then sends — closing the loop.
+
+**Dispatcher specifics:** before sending, `dispatch_messages` refetches the row
+to read its current typed state and skip if status already moved past `sending`
+(idempotency); on a successful send it overwrites `timestamp` with the actual
+send instant so the `lead-timestamp-index` timeline reflects when the recipient
+saw the message; 5xx/unknown responses raise so the (SQS-backed) invocation
+retries while non-retryable rejections set `REJECTED`. A stream record that
+can't be isolated fails the whole batch so the event-source mapping can
+bisect/retry/DLQ.
 
 ## 6. Context retrieval = DynamoDB direct, in-process
 
@@ -93,9 +103,20 @@ each turn; Haiku fits SMS latency/cost).
 - **Output contract:** the agent's final **text** IS the SMS. It never sends SMS
   directly — outbound is owned solely by `dispatch_messages`.
 - **Extended thinking:** runs with `reasoning_config {enabled, budget_tokens:1024}`,
-  `max_tokens:2048`. Planning stays in a hidden `reasoningContent` block; the
-  extractor takes the final `text` block (`_extract_reply_text`). This prevents
-  the model's planning prose from leaking into customer replies.
+  `max_tokens:2048` (must exceed the thinking budget). Planning stays in a hidden
+  `reasoningContent` block; the extractor takes the final `text` block
+  (`_extract_reply_text`). This prevents the model's planning prose from leaking
+  into customer replies.
+- **Lead context in the prompt:** `_profile_blurb` injects name/email/status plus
+  curated ZoomInfo firmographics (`curate_enrichment` — company size/revenue/
+  location, contact title/seniority) so the agent qualifies with firmographic
+  awareness. `revenue` is in thousands of USD (see [integrations.md](integrations.md)).
+- **`agent_api_key` is cached in-process for 5 min** (AgentCore containers run for
+  hours, so without it every tool call would hit Secrets Manager); the agent
+  container uses boto3 directly since it lacks Powertools.
+- **Tool errors are masked to the LLM:** the knowledge-base tool logs the real
+  cause server-side but returns only a generic error — exceptions can carry
+  request IDs / internal detail that must not reach the model (or the reply).
 
 **Evolved from:** the planned **AgentCore Gateway** hosting three tool **Lambdas**
 (`get_lead_context`, `update_hubspot`, `send_sms`) over MCP. The build instead
@@ -151,3 +172,9 @@ All infrastructure is Terraform, organized into modules (`foundation`, `data`,
 root files wiring cross-module dependencies. The agent image rebuilds via
 CodeBuild on `apply` when the agent source hash changes (new immutable ECR tag →
 AgentCore runtime version bump).
+
+Lambda source archives exclude `**/__pycache__/**` and `**/*.pyc` so
+`source_code_hash` is deterministic — otherwise bytecode Python writes into the
+source tree on import (e.g. when the test suite runs before `apply`) would change
+the hash and trigger a spurious redeploy of every lambda. Glob support in
+`archive_file` `excludes` requires the archive provider `>= 2.7`.

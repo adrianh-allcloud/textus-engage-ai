@@ -18,7 +18,7 @@ SECRETS_NAME = os.environ["SECRETS_NAME"]
 
 ZOOMINFO_BASE_URL = os.environ.get("ZOOMINFO_BASE_URL", "https://api.zoominfo.com")
 
-# Contact Enrich output fields (account-tier permitted only; see docs/implementation-notes.md).
+# Contact Enrich output fields (account-tier permitted only; see docs/integrations.md).
 CONTACT_OUTPUT_FIELDS = [
     "firstName", "lastName", "email", "phone", "mobilePhone",
     "jobTitle", "jobFunction", "managementLevel",

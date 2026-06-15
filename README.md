@@ -120,5 +120,4 @@ make chat                                # live conversation with the agent
 - [docs/system-architecture.md](docs/system-architecture.md) — current end-to-end architecture (Mermaid)
 - [docs/decisions.md](docs/decisions.md) — architecture decisions (identity, idempotency, agent framework, KB chunking, …)
 - [docs/integrations.md](docs/integrations.md) — HubSpot / TextUs / ZoomInfo technical reference + secrets
-- [docs/implementation-notes.md](docs/implementation-notes.md) — code-level rationale (idempotency keying, data-model nuances, agent/enrich internals)
 - [docs/dev-tooling.md](docs/dev-tooling.md) — webhook simulators, chat-cli, KB pipeline

@@ -18,7 +18,7 @@ def to_iso(dt: datetime) -> str:
 
 
 def parse_iso(value: str) -> datetime:
-    """Parse canonical form plus `Z` and `+00:00` variants; returns tz-aware UTC (see docs/implementation-notes.md)."""
+    """Parse canonical form plus `Z` and `+00:00` variants; returns tz-aware UTC (see docs/system-architecture.md)."""
     s = value.strip()
     if s.endswith("Z"):
         s = s[:-1] + "+0000"

@@ -25,7 +25,7 @@ logger = logging.getLogger(__name__)
 
 _API_BASE_URL = os.environ.get("API_BASE_URL", "")
 
-# 5-min in-process cache (see docs/implementation-notes.md).
+# 5-min in-process cache (see docs/decisions.md §7).
 _API_KEY_TTL_SECONDS = 300
 _api_key_cache: dict = {"value": None, "fetched_at": 0.0}
 
@@ -76,7 +76,7 @@ def search_knowledge_base(query: str) -> str:
             retrievalConfiguration={"vectorSearchConfiguration": {"numberOfResults": 3}},
         )
     except Exception:
-        # Log server-side; never echo the exception to the LLM (see docs/implementation-notes.md).
+        # Log server-side; never echo the exception to the LLM (see docs/decisions.md §7).
         logger.exception("knowledge base retrieve failed (query=%r)", query)
         return "error: knowledge lookup unavailable"
 

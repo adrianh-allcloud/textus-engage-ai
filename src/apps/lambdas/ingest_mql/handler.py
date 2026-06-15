@@ -22,7 +22,7 @@ IDEMPOTENCY_TABLE = os.environ["IDEMPOTENCY_TABLE"]
 
 persistence_layer = DynamoDBPersistenceLayer(table_name=IDEMPOTENCY_TABLE)
 
-# Hash on HubSpot contact ID only (not full event); 24h TTL (see docs/implementation-notes.md).
+# Hash on HubSpot contact ID only (not full event); 24h TTL (see docs/decisions.md §3).
 idempotency_config = IdempotencyConfig(
     event_key_jmespath='detail."vid" || detail."objectId" || detail."id"',
     expires_after_seconds=86400,

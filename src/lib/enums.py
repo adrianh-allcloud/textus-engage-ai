@@ -7,7 +7,7 @@ class Direction:
 
 
 class Status:
-    """Lifecycle state of a message (see docs/implementation-notes.md)."""
+    """Lifecycle state of a message."""
 
     # Outbound
     SCHEDULED = "scheduled"
