@@ -68,9 +68,9 @@ variable "log_retention_days" {
 }
 
 variable "archive_excludes" {
-  description = "Paths excluded from the source archive. Matched as exact relative paths (no glob expansion), so 'foo' excludes a top-level entry named exactly 'foo' but not nested matches. Default omits requirements.txt; callers needing __pycache__ suppression should pre-clean the source directory."
+  description = "Glob patterns excluded from the source archive (archive provider >= 2.7 supports ** / * globs). The __pycache__/*.pyc excludes keep source_code_hash deterministic: Python writes bytecode into the source tree on import (e.g. when the test suite runs), which would otherwise change the hash and trigger a spurious redeploy of every lambda."
   type        = list(string)
-  default     = ["requirements.txt"]
+  default     = ["requirements.txt", "**/__pycache__/**", "**/*.pyc"]
 }
 
 variable "tags" {
