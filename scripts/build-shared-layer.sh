@@ -15,6 +15,7 @@
 # Re-run whenever any of the following change:
 #   - src/lib/**/*.py
 #   - pynamodb pin (in root pyproject.toml)
+#   - the PyJWT/cryptography pin (used by enrich_lead for ZoomInfo PKI auth)
 # ============================================================================
 
 set -euo pipefail
@@ -28,8 +29,12 @@ echo "==> Cleaning staging dir: $STAGING_DIR"
 rm -rf "$STAGING_DIR"
 mkdir -p "$STAGING_DIR/python"
 
-echo "==> Installing pynamodb (linux wheels, py3.12) into staging"
-uv pip install pynamodb \
+# pynamodb: DynamoDB models used by every lambda (via src/lib/schemas).
+# pyjwt[crypto]: RS256 signing for enrich_lead's ZoomInfo PKI auth. Carried in
+#   the shared layer (rather than a dedicated one) to keep the layer wiring
+#   uniform — every event lambda already attaches this layer.
+echo "==> Installing pynamodb + pyjwt[crypto] (linux wheels, py3.12) into staging"
+uv pip install pynamodb 'pyjwt[crypto]' \
   --target "$STAGING_DIR/python" \
   --python-platform x86_64-manylinux2014 \
   --python-version 3.12 \

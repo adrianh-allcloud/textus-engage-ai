@@ -237,6 +237,12 @@ def ingest_sms(aws_env):
     return _load_handler("ingest_sms")
 
 
+@pytest.fixture
+def enrich_lead(aws_env):
+    """Load enrich_lead.handler with moto-backed AWS clients."""
+    return _load_handler("enrich_lead")
+
+
 
 @pytest.fixture
 def hubspot_mql_event():

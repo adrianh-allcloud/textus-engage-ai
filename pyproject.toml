@@ -38,6 +38,9 @@ ingest_sms = [{ include-group = "lambda-common" }]
 enrich_lead = [
     { include-group = "lambda-common" },
     "urllib3>=2.0.0",
+    # ZoomInfo PKI auth: self-sign an RS256 client JWT from the account's
+    # private key (RS256 signing needs cryptography, pulled by pyjwt[crypto]).
+    "pyjwt[crypto]>=2.8",
 ]
 
 dispatch_messages = [

@@ -2711,6 +2711,7 @@ dispatch-messages = [
 ]
 enrich-lead = [
     { name = "aws-lambda-powertools", extra = ["all"] },
+    { name = "pyjwt", extra = ["crypto"] },
     { name = "urllib3" },
 ]
 ingest-mql = [
@@ -2774,6 +2775,7 @@ dispatch-messages = [
 ]
 enrich-lead = [
     { name = "aws-lambda-powertools", extras = ["all"], specifier = ">=3.29.0" },
+    { name = "pyjwt", extras = ["crypto"], specifier = ">=2.8" },
     { name = "urllib3", specifier = ">=2.0.0" },
 ]
 ingest-mql = [{ name = "aws-lambda-powertools", extras = ["all"], specifier = ">=3.29.0" }]
